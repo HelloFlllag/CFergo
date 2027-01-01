@@ -24,7 +24,7 @@ cryptography>=41.0            # JWT RS/ES 验签、ECDSA 曲线
 
 # ---- GUI（桌面程序必需）----
 PySide6>=6.6                  # Qt 框架 + QtWebEngine（内嵌浏览器）
-qfluentwidgets>=1.5           # Fluent 风格 UI 组件
+PySide6-Fluent-Widgets>=1.5   # Fluent 风格 UI 组件（import qfluentwidgets）
 
 # ---- 测试 / 开发（可选）----
 pytest>=7.4

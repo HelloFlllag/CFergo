@@ -2,6 +2,11 @@
 __pycache__/
 *.py[cod]
 *$py.class
+.coverage
+.coverage.*
+htmlcov/
+.ruff_cache/
+.mypy_cache/
 
 # ---- 打包 / 发布产物 ----
 build/

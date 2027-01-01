@@ -1,0 +1,37 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [
+    "dict",
+    "mcp/plugins",
+    "mcp/docs",
+    "_dict_packaged",
+    ".agents",
+]
+
+[tool.ruff.lint]
+# 先建立「阻断真实错误」的门槛；存量风格问题（未使用导入等）后续逐步清理。
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E402", "E741", "F401", "F541", "F841"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "mcp/tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["app", "lib", "mcp/28zenro_mcp"]
+omit = [
+    "*/__pycache__/*",
+    "mcp/plugins/*",
+]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

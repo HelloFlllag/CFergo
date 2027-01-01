@@ -1,0 +1,32 @@
+# 仅规范项目自有源码与配置的换行符，避免 Windows 下 CRLF 污染 diff；
+# 字典 / 第三方插件（dict、mcp/plugins）保持原样，不做批量转换。
+/app/**/*.py text eol=lf
+/lib/**/*.py text eol=lf
+/tests/**/*.py text eol=lf
+/mcp/28zenro_mcp/**/*.py text eol=lf
+/mcp/tests/**/*.py text eol=lf
+/scripts/**/*.py text eol=lf
+/cli.py text eol=lf
+/main.py text eol=lf
+/README.md text eol=lf
+/AGENT_README.md text eol=lf
+/THIRD_PARTY_NOTICES.md text eol=lf
+/pyproject.toml text eol=lf
+/requirements*.txt text eol=lf
+/mcp/CONTRACT.md text eol=lf
+/mcp/docs/ops.json text eol=lf
+/.github/workflows/*.yml text eol=lf
+/.pre-commit-config.yaml text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制
+*.exe binary
+*.dll binary
+*.zip binary
+*.gz binary
+*.7z binary
+*.png binary
+*.jpg binary
+*.ico binary
