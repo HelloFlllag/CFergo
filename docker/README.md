@@ -9,6 +9,18 @@
 
 配置与数据持久化在容器内 `/data`（配置文件 `/data/CFergo/config.json`）。
 
+## 界面截图
+
+| 登录页 | 概览 |
+| --- | --- |
+| ![登录页](../docs/screenshots/webui-login.png) | ![概览](../docs/screenshots/webui-dashboard.png) |
+
+| API 密钥 | MCP 接口 |
+| --- | --- |
+| ![API 密钥](../docs/screenshots/webui-keys.png) | ![MCP 接口](../docs/screenshots/webui-tools.png) |
+
+![修改密码](../docs/screenshots/webui-security.png)
+
 ## 快速开始
 
 ```bash

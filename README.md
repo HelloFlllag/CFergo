@@ -21,6 +21,20 @@ Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到�
 | --- | --- |
 | ![工具箱（深色）](docs/screenshots/misc-tools-dark.png) | ![工具箱（浅色）](docs/screenshots/misc-tools-light.png) |
 
+**Docker 容器与 Web 管理后台（v1.1.0+）**
+
+容器默认开启 MCP HTTP 服务与 Web 管理后台，可在浏览器中管理 MCP 接口、API 密钥与管理员密码。
+
+| 登录页 | 概览 |
+| --- | --- |
+| ![Web 管理后台登录页](docs/screenshots/webui-login.png) | ![Web 管理后台概览](docs/screenshots/webui-dashboard.png) |
+
+| API 密钥 | MCP 接口 |
+| --- | --- |
+| ![API 密钥管理](docs/screenshots/webui-keys.png) | ![MCP 接口管理](docs/screenshots/webui-tools.png) |
+
+![修改密码](docs/screenshots/webui-security.png)
+
 
 ---
 
@@ -665,11 +679,18 @@ docker compose up -d --build
 docker logs cfergo-mcp   # 首次启动日志中包含 Web 管理后台初始密码与 MCP 初始密钥
 ```
 
-- MCP 接口：`http://<主机>:8000/mcp`（streamable-http，Bearer 鉴权）
-- Web 后台：`http://<主机>:8080/`（用户名 `admin`，密码见容器日志）
-- 后台可管理 API 密钥、按工具组启停 MCP 接口，并在登录后修改密码；
-  配置持久化在容器 `/data` 卷。
-- 详细说明、构建参数与安全注意事项见 [docker/README.md](docker/README.md)。
+- **MCP 接口**：`http://<主机>:8000/mcp`（streamable-http，Bearer 鉴权），默认注册
+  17 个工具组 / 293 个 op，支持 `cn_help` 发现与健康检查。
+- **Web 后台**：`http://<主机>:8080/`，用户名 `admin`，初始密码随机生成并打印在容器日志中。
+- **密码机制**：登录后可在「修改密码」页校验当前密码并修改，修改后全部会话失效；
+  密码仅保存 PBKDF2-SHA256 摘要与随机盐，不保存明文。
+- **API 密钥**：在后台查看 / 自动生成 / 自定义 / 删除密钥池，至少保留一把；
+  变更后 MCP 子进程自动重启，新密钥立即生效、被删密钥立即失效。
+- **MCP 接口管理**：按工具组勾选启用或禁用（对应 `mcp_server.disabled_groups`），
+  `cn_help` 恒启用；保存后自动重启 MCP 生效。
+- **持久化**：配置与密钥保存在容器 `/data` 卷（`/data/CFergo/config.json`）。
+- 截图见上方「Docker 容器与 Web 管理后台」；详细说明、构建参数与安全注意事项见
+  [docker/README.md](docker/README.md)。
 
 ### 命令行调度入口（CLI）
 
