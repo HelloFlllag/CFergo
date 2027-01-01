@@ -9,14 +9,14 @@
 #   console=True）。GUI 在冻结态用 sys.executable 拼
 #   ``<exe> mcp/server.py`` 是不可行的（只会再开一个 GUI 实例，
 #   QtWebEngine 缓存互相冲突），必须有独立的服务程序。
-#   两个 exe 共享同一个 ``_internal``（_MEIPASS），字典 / lib/img /
+#   两个 exe 共享同一个 ``_internal``（_MEIPASS），字典 /
 #   mcp/plugins 数据只需在 GUI 端打一份；MCP 端没有 Qt。
 
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('static', 'static'), ('dict', 'dict'), ('lib/img', 'lib/img')],
+    datas=[('static', 'static'), ('dict', 'dict')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

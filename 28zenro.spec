@@ -6,7 +6,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('static', 'static'), ('dict', 'dict'), ('lib/img', 'lib/img')],
+    datas=[('static', 'static'), ('dict', 'dict')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
