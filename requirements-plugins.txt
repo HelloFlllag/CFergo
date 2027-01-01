@@ -1,0 +1,18 @@
+# 第三方 MCP 插件的可选 Python 依赖（用于本地测试 / CI）
+# 不含二进制插件 trufflehog（需单独下载 trufflehog.exe）
+Flask>=3.0
+itsdangerous>=2.0
+scrapy>=2.11
+docopt>=0.6.2
+fire>=0.7
+loguru>=0.7
+exrex>=0.12
+dnspython>=2.2
+SQLAlchemy>=2.0
+tqdm>=4.64
+treelib>=1.6
+termcolor>=1.1
+future>=0.18
+PySocks>=1.7
+tenacity>=8.0
+colorama>=0.4

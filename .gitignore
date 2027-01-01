@@ -70,7 +70,6 @@ payload/build/
 # ---- 第三方大文件 / 二进制数据（不随仓库分发，由「检测 + 下载」逻辑按需获取）----
 # MCP 插件二进制与数据（保留小代码/清单，仅排除大体积文件）
 mcp/plugins/trufflehog/trufflehog.exe
-mcp/plugins/sqlmap-master/data/txt/wordlist.tx_
 mcp/plugins/OneForAll/data/ip2location.db
 mcp/plugins/OneForAll/data/ip2location.zip
 mcp/plugins/OneForAll/data/ip2region.db
