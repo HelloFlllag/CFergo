@@ -15,6 +15,9 @@ release/
 
 # ---- 运行输出与临时文件 ----
 output/
+# FileSensor 启动时会检查 output 目录存在（占位文件需入库）
+!mcp/plugins/FileSensor/output/
+!mcp/plugins/FileSensor/output/DO_NOT_DELETE_THIS_FOLDER
 *.log
 *.bak
 
