@@ -9,20 +9,17 @@ Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到�
 
 ###  项目截图
 
-![](https://fastly.jsdelivr.net/gh/bucketio/img4@main/2026/11/02/1793626762490-a7d6503b-8e5c-4531-a585-668b517a8eab.png)
+**首页（深色主题）**
 
+![首页（深色）](docs/screenshots/home-dark.png)
 
-![](https://fastly.jsdelivr.net/gh/bucketio/img12@main/2026/11/02/1793626838916-7731e445-5016-46dd-a8cb-7d483b49e1d4.png)
+| Web 工具（深色） | Web 工具（浅色） |
+| --- | --- |
+| ![Web 工具（深色）](docs/screenshots/web-tools-dark.png) | ![Web 工具（浅色）](docs/screenshots/web-tools-light.png) |
 
-
-![](https://fastly.jsdelivr.net/gh/bucketio/img12@main/2026/11/02/1793626872491-7c5d750a-7045-432a-b8e4-e25814742081.png)
-
-
-
-![](https://fastly.jsdelivr.net/gh/bucketio/img16@main/2026/11/02/1793626901631-3ebeaa23-e151-47d8-b604-96f6d88de258.png)
-
-
-![](https://fastly.jsdelivr.net/gh/bucketio/img16@main/2026/11/02/1793626914558-d9bb1a27-2155-4932-bf5c-fca59f5259b6.png)
+| 工具箱（深色） | 工具箱（浅色） |
+| --- | --- |
+| ![工具箱（深色）](docs/screenshots/misc-tools-dark.png) | ![工具箱（浅色）](docs/screenshots/misc-tools-light.png) |
 
 
 ---
