@@ -591,6 +591,14 @@ python mcp/server.py --selftest     # 契约审计 + 冒烟（CI 用）
   2.x 已移除 `mcp.server.fastmcp.FastMCP`），无 GUI 依赖。
 - 调用形态：17 个分组工具，统一为 `cn_<group>(op, params)`，返回统一信封
   `{ok, tool, op, data|error, meta}`；完整 op 表用 `cn_help(op="list")` 发现。
+- 发现流程：`cn_help(op="list")` → `cn_help(op="help", params={"op": "..."})`
+  → 调用目标工具；`cn_help(op="health")` 可查版本、工具/op 数与连接数。
+- 工具注解：`readOnlyHint` / `destructiveHint` / `idempotentHint` /
+  `openWorldHint` 由该组风险等级推导；只读组可直接调用，破坏性/开放世界组需先确认授权。
+- 错误信封：`error.code` 为统一错误码，`error.hint` 给出修正建议，
+  `error.retryable` 标明是否可重试（`timeout` / `network` 为 true）。
+- HTTP 模式：`/__health` 与 `/__sessions` 供探活与连接管理；
+  监听非回环地址且密钥池为空时服务会拒绝启动。
 - 进度日志走 stderr；宿主传 `progressToken` 时另发标准 `notifications/progress`。
 - 客户端发 `notifications/cancelled` 会置位任务停止信号，支持 stop 的长任务尽快退出。
 - 慢工具（`dirscan` / `portscan` / `paramfuzz`）建议用默认参数小范围试探。

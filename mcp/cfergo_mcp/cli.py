@@ -165,6 +165,13 @@ def main(argv: list[str] | None = None) -> int:
             log(f"[warn] 工具组 {name} 不可用：{reason}")
 
     transport = "streamable-http" if args.http else args.transport
+    if transport in ("streamable-http", "sse"):
+        from .auth import is_loopback_host, read_token_pool
+        if not is_loopback_host(args.host) and not read_token_pool():
+            log(f"[错误] 监听地址 {args.host} 不是回环地址，且鉴权密钥池为空；"
+                "拒绝启动。请先配置 mcp_server.auth_tokens，"
+                "或改回 127.0.0.1 / localhost。")
+            return 2
     from .app import build_app
     # HTTP（streamable-http）模式启用「活跃连接」追踪；stdio 模式无连接概念。
     app = build_app(host=args.host, port=args.port, debug=args.debug,

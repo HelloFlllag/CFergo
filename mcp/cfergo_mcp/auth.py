@@ -25,6 +25,7 @@ HTTP（streamable-http）模式一旦把 ``--host`` 设为非回环地址，任�
 from __future__ import annotations
 
 import hmac
+import ipaddress
 from typing import Any
 
 #: 配置键
@@ -37,6 +38,19 @@ def generate_token(nbytes: int = 32) -> str:
     """生成一个 URL 安全的随机 token（约 43 字符）。"""
     import secrets
     return secrets.token_urlsafe(nbytes)
+
+
+def is_loopback_host(host: str) -> bool:
+    """监听地址是否仅限本机回环（127.0.0.0/8、::1、localhost）。"""
+    text = str(host or "").strip().lower().strip("[]")
+    if not text:
+        return False
+    if text == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
 
 
 def normalize_pool(tokens: Any) -> list[str]:

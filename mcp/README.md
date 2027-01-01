@@ -1,9 +1,9 @@
 # CFergo MCP Server
 
-基于本项目 `lib/` 的 **255 个方法** + `mcp/plugins/` 下的 **5 个第三方工具**，
+基于本项目 `lib/` 的全部方法 + `mcp/plugins/` 下的 **5 个第三方工具**，
 构建的 MCP (Model Context Protocol) 服务器。把密码学、编解码、Web 信息收集、
 扫描爆破、图片隐写、大模型、以及 sqlmap / TruffleHog / OneForAll 等三方工具
-统一包装成 **16 个工具（279 个 op）**，供 Claude Desktop / Cursor /
+统一包装成 **17 个工具（293 个 op）**，供 Claude Desktop / Cursor /
 Cherry Studio / 自研 Agent 调用。
 
 - 文档：[CONTRACT.md](CONTRACT.md)（方法契约，全部 op 的参数 / 返回 / 风险）
@@ -82,7 +82,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 ## 在 GUI 里查看 / 管理已注册工具
 
 状态管理页（侧边栏「MCP 服务」→「工具注册」标签页）直接读取
-``cfergo_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 288 op，
+``cfergo_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 293 op，
 含插件）：
 
 - 左列勾选 = 注册、取消勾选 = 禁用该工具组；``cn_help`` 是宿主的发现 /
@@ -90,7 +90,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 - 右侧表格列出选中组的 op 名称、风险等级、返回与说明；
 - 「保存注册配置」写入共享 ``config.json`` 的 ``mcp_server.disabled_groups``，
   服务端在 ``build_app`` 注册时按此名单过滤（stdio / HTTP 生效一致，
-  保存后需重启服务生效）；
+  本界面拉起的 HTTP 服务会自动重启使配置生效）；
 - 也可手工编辑 ``config.json`` 的 ``mcp_server.disabled_groups``（如
   `["cn_attack"]`）。
 
@@ -132,6 +132,13 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 2. 在宿主里填 MCP URL：`http://127.0.0.1:8000/mcp`
    （传输类型 streamable-http；回环地址可直接用 http）
 
+   健康检查：`GET /__health` 返回服务名、版本、工具/op 数量、鉴权状态与活跃连接数；
+   活跃连接：`GET /__sessions`。两个端点都受 Bearer 鉴权保护。
+
+   **安全约束**：监听地址非回环（如 `0.0.0.0`）且鉴权密钥池为空时，服务会拒绝启动；
+   请先在 GUI「MCP 服务 → 鉴权密钥池」生成 Token，或在 `config.json` 的
+   `mcp_server.auth_tokens` 中配置。
+
 3. 停止服务：在那个终端按 `Ctrl+C`。
 
 > 常见坑：只运行了 `python .\server.py`（stdio 模式）就去连 HTTP URL，
@@ -157,7 +164,7 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 
 // 失败
 {"ok": false, "tool": "cn_codec", "op": "base64_decrypt",
- "error": {"code": "lib_error", "message": "Base64 解码失败：…"},
+ "error": {"code": "lib_error", "message": "Base64 解码失败：…", "retryable": false},
  "meta": {...}}
 ```
 
@@ -176,6 +183,18 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 | 大纲保护 | 单次结果 > 400k 字符时返回 `preview` + `meta.truncated` |
 | 风险等级 | `safe` / `read` / `write` / `network` / `intrusive` / `long` |
 | 错误码 | `invalid_op` `invalid_param` `missing_param` `type_error` `range_error` `lib_error` `timeout` `network` `io` `unsupported` `internal` |
+| 重试提示 | `error.retryable`：`timeout` / `network` 为 true，其余为 false |
+| 工具注解 | `readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint` 由该组 op 风险推导 |
+
+### 面向 Agent 的推荐流程
+
+1. 连接后先读 server instructions，或调用 `cn_help(op="health")` 确认版本与工具数；
+2. `cn_help(op="list")` 获取工具组与每个 op 的风险映射（`op_risks`）；
+3. 调目标 op 前用 `cn_help(op="help", params={"op": "…"})` 查参数与示例；
+4. 看工具注解决定是否安全：`cn_codec` / `cn_help` / `cn_flaskcookie` 为只读，
+   `cn_web` / `cn_scan` / `cn_attack` 等为开放世界或破坏性操作，需确认授权与范围；
+5. 失败时先看 `error.code`、`error.hint` 与 `error.retryable` 决定修正参数或重试；
+6. 长任务传较小的上限参数，必要时用 `notifications/cancelled` 取消。
 
 ## 工具组一览
 

@@ -205,6 +205,27 @@ class TestHelpTool(unittest.TestCase):
         payload = call("cn_help", "export")
         self.assertEqual(len(payload["data"]["tools"]), len(GROUPS))
 
+    def test_health(self) -> None:
+        payload = call("cn_help", "health")
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["service"], "CFergo-mcp")
+        self.assertIn("tool_count", payload["data"])
+
+    def test_list_includes_op_risks(self) -> None:
+        payload = call("cn_help", "list")
+        codec = next(item for item in payload["data"]["tools"]
+                     if item["tool"] == "cn_codec")
+        self.assertEqual(codec["op_risks"]["base64_encrypt"], "safe")
+
+    def test_error_retryable_flag(self) -> None:
+        payload = call("cn_codec", "base64_decrypt", {"data": "ZmxhZ"})
+        self.assertIs(payload["error"]["retryable"], False)
+        from importlib import import_module
+        env = import_module("cfergo_mcp.envelope")
+        classified = env.classify_exception(TimeoutError("timed out"))
+        self.assertEqual(classified["code"], "timeout")
+        self.assertIs(classified["retryable"], True)
+
 
 class TestStatefulMisc(unittest.TestCase):
     def test_pomodoro_cycle(self) -> None:

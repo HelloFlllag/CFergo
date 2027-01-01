@@ -18,6 +18,7 @@ CFergo 的 MCP 服务器 ``mcp/server.py`` 支持 stdio 与 streamable-http 两�
 from __future__ import annotations
 
 import atexit
+import ipaddress
 import json
 import os
 import socket
@@ -82,14 +83,34 @@ def config_path() -> Path:
 
 
 def read_config() -> str:
-    """读取 mcp.json 文本；文件不存在时返回空字符串。"""
+    """读取 mcp.json 文本；文件不存在时返回当前环境的默认宿主配置。"""
     path = config_path()
     if not path.is_file():
-        return ""
+        return default_host_config_text()
     try:
         return path.read_text(encoding="utf-8")
     except OSError:
-        return ""
+        return default_host_config_text()
+
+
+def default_host_config_text() -> str:
+    """生成当前运行环境可用的 MCP 宿主（stdio）配置片段。"""
+    if getattr(sys, "frozen", False):
+        command = str(Path(sys.executable).resolve().parent / MCP_WORKER_EXE)
+        args: list[str] = []
+    else:
+        command = sys.executable or "python"
+        args = [str(server_script())]
+    payload = {
+        "mcpServers": {
+            "CFergo": {
+                "command": command,
+                "args": args,
+                "env": {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},
+            }
+        }
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
 def write_config(text: str) -> None:
@@ -118,6 +139,41 @@ def port_open(host: str, port: int, timeout: float = 0.6) -> bool:
             return True
     except OSError:
         return False
+
+
+def is_loopback_host(host: str) -> bool:
+    """监听地址是否仅限本机回环（127.0.0.0/8、::1、localhost）。"""
+    text = str(host or "").strip().lower().strip("[]")
+    if not text:
+        return False
+    if text == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
+
+
+def preflight(host: str, port: int,
+              tokens: list[str] | None = None) -> str | None:
+    """启动前检查；返回错误信息，检查通过返回 None。"""
+    host = str(host or "").strip()
+    if not host:
+        return "监听地址不能为空"
+    try:
+        port_num = int(port)
+    except (TypeError, ValueError):
+        return f"监听端口无效：{port!r}"
+    if not (1 <= port_num <= 65535):
+        return f"监听端口必须在 1-65535 之间（当前 {port_num}）"
+    if tokens is None:
+        tokens = auth_token_pool()
+    if not is_loopback_host(host) and not tokens:
+        return ("监听地址非回环且鉴权密钥池为空：请先配置至少一个 Bearer Token，"
+                "或将监听地址改回 127.0.0.1 / localhost")
+    if port_open(host, port_num):
+        return f"端口 {port_num} 已被占用（可能已有服务在运行）"
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +274,7 @@ class McpServerProcess:
         self._proc: subprocess.Popen | None = None
         self._host = DEFAULT_HOST
         self._port = DEFAULT_PORT
+        self._last_error = ""
         # Windows Job Object 兜底：父进程崩溃/强杀时 OS 自动回收子进程。
         from lib import proc_guard
         self._guard = proc_guard.ProcessGuard()
@@ -236,6 +293,18 @@ class McpServerProcess:
     def pid(self) -> int | None:
         return self._proc.pid if self._proc is not None else None
 
+    @property
+    def host(self) -> str:
+        return self._host
+
+    @property
+    def port(self) -> int:
+        return self._port
+
+    @property
+    def last_error(self) -> str:
+        return self._last_error
+
     def is_listening(self) -> bool:
         """``host:port`` 是否在监听（不区分是否由本句柄启动）。"""
         return port_open(self._host, self._port)
@@ -250,11 +319,20 @@ class McpServerProcess:
         """
         self._host = host
         self._port = port
+        self._last_error = ""
         self.stop()
+
+        err = preflight(host, port)
+        if err:
+            self._last_error = err
+            if on_output:
+                on_output(f"[错误] {err}")
+            return False
 
         head = _launch_head()
         if head == ["__missing_worker__"]:
             worker = Path(sys.executable).resolve().parent / MCP_WORKER_EXE
+            self._last_error = f"打包版缺少 MCP 服务程序：{worker}"
             if on_output:
                 on_output(f"[错误] 打包版缺少 MCP 服务程序：{worker}\n"
                           "[错误] 请使用最新版发布包（含 CFergoMcp.exe）。")
@@ -301,6 +379,7 @@ class McpServerProcess:
             self._guard.bind(self._proc)
         except OSError as exc:
             self._proc = None
+            self._last_error = f"启动失败：{exc}"
             if on_output:
                 on_output(f"[错误] 启动失败：{exc}")
             return False
@@ -350,8 +429,13 @@ def current_manager() -> McpServerProcess:
 
 
 def probe_status(host: str, port: int) -> dict:
-    """探测 MCP HTTP 服务状态，返回结构化结果。"""
+    """探测 MCP HTTP 服务状态（端口 + /__health），返回结构化结果。"""
     listening = port_open(host, port)
+    info = health(host, port) if listening else None
+    service_ok = bool(
+        isinstance(info, dict)
+        and str(info.get("service", "")).startswith("CFergo")
+    )
     return {
         "listening": listening,
         "host": host,
@@ -359,7 +443,23 @@ def probe_status(host: str, port: int) -> dict:
         "managed": _manager.running,
         "pid": _manager.pid,
         "script": str(server_script()),
+        "health": info,
+        "service_ok": service_ok,
     }
+
+
+def health(host: str, port: int, timeout: float = 1.0) -> dict | None:
+    """查询 MCP HTTP 服务的 ``/__health``；失败返回 None。"""
+    import urllib.request
+
+    url = f"http://{host}:{port}/__health"
+    req = urllib.request.Request(url, headers=auth_headers())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:  # noqa: BLE001  网络/解析/鉴权失败统一降级
+        return None
 
 
 def fetch_sessions(host: str, port: int, timeout: float = 1.0) -> dict | None:

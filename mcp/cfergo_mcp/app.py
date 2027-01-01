@@ -16,11 +16,24 @@ from typing import Any
 
 import anyio
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.types import ToolAnnotations
 
 from . import __version__
 from .bootstrap import log, settings
 from .contract import Ctx, Group, run_op
 from .ops import GROUPS
+
+
+def group_annotations(group: Group) -> ToolAnnotations:
+    """按工具组风险等级生成 MCP 工具注解，便于 Agent 判断安全性。"""
+    risks = set(group.risks())
+    read_only = risks <= {"safe", "read"}
+    return ToolAnnotations(
+        readOnlyHint=read_only,
+        destructiveHint=bool(risks & {"write", "intrusive"}),
+        idempotentHint=read_only,
+        openWorldHint=bool(risks & {"network", "intrusive"}),
+    )
 
 
 def _instructions() -> str:
@@ -40,6 +53,10 @@ def _instructions() -> str:
         "- 主动探测与爆破类 op 仅可用于已授权目标；\n"
         "- 长任务都有参数上限（如 max_seconds / max_links / limit），先小范围试探；\n"
         "- 进度日志写 stderr，宿主提供 progressToken 时也会发 notifications/progress。\n"
+        "- 工具注解 readOnlyHint / destructiveHint / idempotentHint / openWorldHint\n"
+        "  由该组 op 的风险等级推导；不确定时先调 cn_help(op=\"help\")；\n"
+        "- 错误信封的 error.code 与 error.retryable 可用于决定是否重试；\n"
+        "- HTTP 模式可调用 cn_help(op=\"health\") 查看版本、工具数与连接数。\n"
     )
 
 
@@ -141,14 +158,19 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
             name=group.name,
             title=group.title,
             description=group.tool_description(),
+            annotations=group_annotations(group),
+            meta={"group": group.name, "risks": group.risks(),
+                  "op_count": len(group.ops)},
             structured_output=False,
         )
         registered_ops += len(group.ops)
     _register_resources(app)
     if track_sessions:
         from .auth import BearerAuthMiddleware
+        from .health import mount as mount_health
         from .session_tracker import SessionTrackingMiddleware, mount
         mount(app)  # 注册 /__sessions 只读状态路由
+        mount_health(app)  # 注册 /__health 健康检查路由
         # 包裹 streamable_http_app：让 FastMCP 构造出的 Starlette app 在
         # 返回前依次套上「鉴权 → 连接追踪」两层中间件。
         _original = app.streamable_http_app
@@ -198,3 +220,12 @@ def _register_resources(app: FastMCP) -> None:
     def _guide_resource() -> str:
         from .docgen import render_guide
         return render_guide()
+
+    @app.resource("cfergo://health",
+                  name="CFergo-health",
+                  title="CFergo 健康信息",
+                  description="服务版本、工具/op 数量与运行状态（JSON）",
+                  mime_type="application/json")
+    def _health_resource() -> str:
+        from .health import health_payload
+        return json.dumps(health_payload(), ensure_ascii=False, indent=2)

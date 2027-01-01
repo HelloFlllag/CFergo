@@ -72,9 +72,9 @@
     {
       "tool": "cn_help",
       "title": "元工具：发现 / 契约 / 自检",
-      "summary": "工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）。",
+      "summary": "工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）。",
       "guide": "任何不确定 op 名或参数时，先调 cn_help(op=\"list\")，再 cn_help(op=\"help\")。",
-      "op_count": 6,
+      "op_count": 7,
       "risks": [
         "safe"
       ],
@@ -149,6 +149,14 @@
           "risk": "safe",
           "params": [],
           "returns": "dict：{transport, count, sessions: [...]}"
+        },
+        {
+          "name": "health",
+          "summary": "查询服务健康状态：版本、传输方式、工具/op 数量、鉴权是否启用、活跃连接数、启动时长与导入错误。",
+          "module": "cn_help",
+          "risk": "safe",
+          "params": [],
+          "returns": "dict：{ok, service, version, transport, tool_count, op_count, ...}"
         }
       ]
     },

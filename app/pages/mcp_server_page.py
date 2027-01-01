@@ -456,12 +456,12 @@ class McpServerPage(QWidget):
         total = self.group_list.count()
         self.tools_status_label.setText(
             f"已保存：注册 {total - len(disabled)} 组 / 禁用 {len(disabled)} 组"
-            f"（禁用：{'、'.join(disabled) if disabled else '无'}）。"
-            "服务运行中时请到「服务控制」重启生效。")
+            f"（禁用：{'、'.join(disabled) if disabled else '无'}）。")
         # 同步汇总行的禁用计数
         self.registry_summary.setText(
             f"{total} 个工具组 / {(self._registry or {}).get('total_ops', 0)} 个 op，"
-            f"当前禁用 {len(disabled)} 组　——　保存后需重启 MCP 服务生效。")
+            f"当前禁用 {len(disabled)} 组。")
+        self._apply_config_change("工具注册配置已保存")
 
     # -- 标签页 3：配置文件 -------------------------------------------------
     def _build_config_tab(self) -> QWidget:
@@ -495,7 +495,12 @@ class McpServerPage(QWidget):
         save_btn = QPushButton("保存")
         save_btn.setObjectName("ghbtn-primary")
         save_btn.clicked.connect(self._save_config_file)
+        default_btn = QPushButton("填入当前环境配置")
+        default_btn.setObjectName("ghbtn")
+        default_btn.setToolTip("生成当前运行环境（源码 / 打包）可用的 stdio 宿主配置")
+        default_btn.clicked.connect(self._fill_default_config)
         buttons.addWidget(reload_btn)
+        buttons.addWidget(default_btn)
         buttons.addWidget(save_btn)
         buttons.addStretch(1)
         layout.addLayout(buttons)
@@ -520,6 +525,11 @@ class McpServerPage(QWidget):
             return
         self._set_config_status(True, "已保存到 mcp/mcp.json。")
 
+    def _fill_default_config(self) -> None:
+        self.config_edit.setPlainText(msc.default_host_config_text())
+        self._set_config_status(
+            True, "已填入当前环境的宿主配置（stdio），点击保存写入 mcp.json。")
+
     def _set_config_status(self, ok: bool, text: str) -> None:
         self.config_status.setText(text)
         self.config_status.setObjectName("status-ok" if ok else "status-err")
@@ -542,40 +552,67 @@ class McpServerPage(QWidget):
         self.store.save()
 
     def _refresh_status(self) -> None:
-        host, port = self._host(), self._port()
-        listening = msc.port_open(host, port)
+        ui_host, ui_port = self._host(), self._port()
         managed = self._manager.running
-        pid = self._manager.pid
+        host = self._manager.host if managed else ui_host
+        port = self._manager.port if managed else ui_port
+        probe = msc.probe_status(host, port)
+        listening = bool(probe.get("listening"))
+        service_ok = bool(probe.get("service_ok"))
+        info = probe.get("health") or {}
+        pid = probe.get("pid")
 
-        if listening and managed:
-            text = f"运行中　·　监听 http://{host}:{port}/mcp　·　PID {pid}"
+        if listening and service_ok and managed:
+            text = (f"运行中　·　http://{host}:{port}/mcp　·　PID {pid}"
+                    f"　·　v{info.get('version', '?')}"
+                    f"　·　{info.get('tool_count', '?')} 工具"
+                    f" / {info.get('op_count', '?')} op")
             obj = "status-ok"
-        elif listening and not managed:
-            text = f"监听中（由外部进程管理，非本界面启动）　·　http://{host}:{port}/mcp"
+        elif listening and service_ok and not managed:
+            text = (f"监听中（由外部进程管理）　·　http://{host}:{port}/mcp"
+                    f"　·　v{info.get('version', '?')}")
             obj = "status-warn"
+        elif listening and not service_ok and managed:
+            text = (f"服务进程在运行，但 /__health 检查失败"
+                    f"（可能密钥不匹配、版本过旧或启动未完成）")
+            obj = "status-warn"
+        elif listening and not service_ok:
+            text = f"端口 {port} 已被其他程序占用（不是 CFergo MCP 服务）"
+            obj = "status-err"
         elif managed and not listening:
-            text = f"进程存活但尚未监听　·　PID {pid}　·　正在启动…"
+            text = f"进程存活但尚未监听　·　PID {pid}　·　正在启动或启动失败（查看日志）"
             obj = "status-info"
         else:
             text = "已停止"
             obj = "status-info"
+
+        if managed and (host != ui_host or port != ui_port):
+            text += "　·　配置已修改，重启后生效"
 
         self.status_label.setText(text)
         self.status_label.setObjectName(obj)
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
-        self.start_btn.setEnabled(not listening)
+        self.start_btn.setEnabled(not listening and not managed)
         self.stop_btn.setEnabled(managed)
         self.restart_btn.setEnabled(managed)
 
-        self._refresh_sessions(listening)
+        self._refresh_sessions(listening, service_ok)
 
-    def _refresh_sessions(self, listening: bool) -> None:
+    def _refresh_sessions(self, listening: bool, service_ok: bool = True) -> None:
         """刷新「活跃连接」面板（仅 HTTP 模式；stdio / 未监听时显示提示）。"""
-        host, port = self._host(), self._port()
+        if self._manager.running:
+            host, port = self._manager.host, self._manager.port
+        else:
+            host, port = self._host(), self._port()
         if not listening:
             self.sessions_summary.setText("服务未启动，暂无连接信息。")
+            self.sessions_table.setRowCount(0)
+            return
+        if not service_ok:
+            self.sessions_summary.setText(
+                "端口上的服务不是 CFergo MCP 或健康检查失败，无法读取连接信息。")
             self.sessions_table.setRowCount(0)
             return
 
@@ -622,13 +659,16 @@ class McpServerPage(QWidget):
         """踢除单个连接。"""
         if not session_id:
             return
-        host, port = self._host(), self._port()
+        if self._manager.running:
+            host, port = self._manager.host, self._manager.port
+        else:
+            host, port = self._host(), self._port()
         ok = msc.disconnect_session(host, port, session_id)
         if ok:
             self._append_log(f">>> 已请求断开连接 {session_id[:12]}…")
         else:
             self._append_log(f"[warn] 断开失败（连接可能已失效或服务版本不支持）")
-        self._refresh_sessions(True)
+        self._refresh_status()
 
     # ------------------------------------------------------------- 鉴权密钥池
     def _auth_module(self):
@@ -656,6 +696,7 @@ class McpServerPage(QWidget):
         self.store.setv("", "mcp_server", "auth_token")
         self.store.save()
         self._refresh_auth_status()
+        self._apply_config_change("鉴权密钥池已更新")
 
     @staticmethod
     def _mask_token(token: str) -> str:
@@ -741,9 +782,16 @@ class McpServerPage(QWidget):
         self._save_config()
         self._update_endpoint()
         host, port = self._host(), self._port()
+        err = msc.preflight(host, port)
+        if err:
+            self._append_log(f"[错误] {err}")
+            self._refresh_status()
+            return
         self._append_log(f">>> 启动 MCP HTTP 服务（{host}:{port}）")
         ok = self._manager.start(host, port, on_output=self._emit_log)
         if not ok:
+            if self._manager.last_error:
+                self._append_log(f"[错误] {self._manager.last_error}")
             self._refresh_status()
             return
         self._refresh_status()
@@ -757,6 +805,16 @@ class McpServerPage(QWidget):
         self._append_log(">>> 重启 MCP HTTP 服务")
         self._stop()
         self._start()
+
+    def _apply_config_change(self, message: str) -> None:
+        """配置保存后：本界面拉起的服务自动重启；外部服务仅提示手动重启。"""
+        if self._manager.running:
+            self._append_log(f">>> {message}，自动重启服务使配置生效…")
+            self._restart()
+        elif msc.port_open(self._host(), self._port()):
+            self._append_log(f"[warn] {message}；当前服务由外部进程管理，请手动重启后生效")
+        else:
+            self._append_log(f"{message}（服务启动后生效）")
 
     # ------------------------------------------------------------- 生命周期
     def shutdown(self) -> None:

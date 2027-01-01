@@ -41,6 +41,7 @@ def _list(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
             "op_count": len(group.ops),
             "risks": group.risks(),
             "ops": group.op_names(),
+            "op_risks": {spec.name: spec.risk for spec in group.ops},
         }
         if detail:
             item["op_specs"] = [spec.schema() for spec in group.ops]
@@ -177,6 +178,15 @@ def _sessions(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
     return snapshot()
 
 
+def _health(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
+    """返回服务健康快照（版本 / 工具数 / 连接数 / 鉴权状态）。"""
+    try:
+        from ..health import health_payload
+        return health_payload()
+    except Exception as exc:  # pragma: no cover - 模块异常时降级
+        return {"ok": False, "error": f"health 不可用：{exc}"}
+
+
 OPS = [
     custom_op("list", _list, "列出全部工具与 op 名称（工具发现入口）。",
               [flag("with_params", default=False,
@@ -202,6 +212,11 @@ OPS = [
               "User-Agent、创建/最近活跃时间。stdio 模式返回空列表。",
               [], returns="dict：{transport, count, sessions: [...]}",
               risk="safe", module=_TOOL),
+    custom_op("health", _health,
+              "查询服务健康状态：版本、传输方式、工具/op 数量、鉴权是否启用、"
+              "活跃连接数、启动时长与导入错误。",
+              [], returns="dict：{ok, service, version, transport, tool_count, op_count, ...}",
+              risk="safe", module=_TOOL),
 ]
 
 
@@ -210,7 +225,7 @@ GROUP = Group(
     title="元工具：发现 / 契约 / 自检",
     summary=("工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、"
              "audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、"
-             "sessions（活跃连接查询）。"),
+             "sessions（活跃连接查询）、health（服务健康状态）。"),
     ops=OPS,
     guide="任何不确定 op 名或参数时，先调 cn_help(op=\"list\")，再 cn_help(op=\"help\")。",
 )

@@ -4,6 +4,11 @@
 
 ## 项目更名（CFergo）
 
+- 优化 Agent 面向接口与 MCP 管理：工具组增加 MCP 工具注解与 meta；
+  错误信封增加 `retryable`；`cn_help` 增加 `health` op 与 `op_risks`；
+  HTTP 模式增加 `/__health` 与 `cfergo://health` 资源；
+  非回环监听且无 Bearer Token 时拒绝启动；GUI 增加启动预检、端口占用识别、
+  服务版本/工具数显示、配置变更自动重启与默认宿主配置生成。
 - 代码仓库指向 `https://github.com/HelloFlllag/CFergo`；关于页仓库入口、
   README 链接与默认更新清单地址（`main` 分支 `version.json`）同步更新。
 - 项目由 `28zenro` 更名为 **CFergo**：应用名、窗口标题/界面文案、可执行文件名

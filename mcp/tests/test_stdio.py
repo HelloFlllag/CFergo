@@ -164,6 +164,9 @@ class TestStdioServer(unittest.TestCase):
         self.assertEqual(set(schema["properties"]), {"op", "params"})
         self.assertIn("op", schema["required"])
         self.assertTrue(codec.get("description"))
+        annotations = codec.get("annotations") or {}
+        self.assertIs(annotations.get("readOnlyHint"), True)
+        self.assertIs(annotations.get("destructiveHint"), False)
 
     def test_tools_call_success(self) -> None:
         response = self.client.request(3, "tools/call", {
@@ -198,6 +201,7 @@ class TestStdioServer(unittest.TestCase):
         resources = (response.get("result") or {}).get("resources") or []
         uris = {resource["uri"] for resource in resources}
         self.assertIn("cfergo://contract", uris)
+        self.assertIn("cfergo://health", uris)
         self.assertIn("cfergo://guide", uris)
 
     def test_progress_token_and_cancellation(self) -> None:

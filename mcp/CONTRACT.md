@@ -2,7 +2,7 @@
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
-工具组 17 个，op 合计 292 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
+工具组 17 个，op 合计 293 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
 ## 1. 调用约定
 
@@ -141,7 +141,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 ### cn_help —— 元工具：发现 / 契约 / 自检
 
-工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）。
+工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）。
 
 > 任何不确定 op 名或参数时，先调 cn_help(op="list")，再 cn_help(op="help")。
 
@@ -153,6 +153,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 | `version` | — | dict：版本与环境信息 | `safe` |
 | `export` | — | dict：{server, conventions, tools: [...]} | `safe` |
 | `sessions` | — | dict：{transport, count, sessions: [...]} | `safe` |
+| `health` | — | dict：{ok, service, version, transport, tool_count, op_count, ...} | `safe` |
 
 <details><summary>参数详情</summary>
 
@@ -186,6 +187,11 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 - 无参数
 - 返回：dict：{transport, count, sessions: [...]}
+
+**`health`**（cn_help）—— 查询服务健康状态：版本、传输方式、工具/op 数量、鉴权是否启用、活跃连接数、启动时长与导入错误。
+
+- 无参数
+- 返回：dict：{ok, service, version, transport, tool_count, op_count, ...}
 
 </details>
 

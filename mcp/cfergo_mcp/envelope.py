@@ -80,6 +80,7 @@ class ToolError(Exception):
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {"code": self.code, "message": self.message}
+        payload["retryable"] = self.code in ("timeout", "network")
         if self.field:
             payload["field"] = self.field
         if self.hint:
@@ -320,4 +321,5 @@ def classify_exception(exc: BaseException) -> dict[str, Any]:
     detail: dict[str, Any] = {"exception": name}
     if module:
         detail["module"] = module
-    return {"code": code, "message": text or name, "detail": detail}
+    return {"code": code, "message": text or name, "detail": detail,
+            "retryable": code in ("timeout", "network")}

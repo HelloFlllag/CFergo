@@ -69,6 +69,12 @@ class TestTokenPool(unittest.TestCase):
         asyncio.run(mw({"type": "lifespan"}, None, None))
         self.assertEqual(len(called), 1)
 
+    def test_is_loopback_host(self) -> None:
+        for host in ("127.0.0.1", "127.1.2.3", "localhost", "::1"):
+            self.assertTrue(auth.is_loopback_host(host), host)
+        for host in ("0.0.0.0", "::", "192.168.1.10", "", "example.com"):
+            self.assertFalse(auth.is_loopback_host(host), host)
+
 
 if __name__ == "__main__":
     unittest.main()
