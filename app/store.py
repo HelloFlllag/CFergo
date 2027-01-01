@@ -19,6 +19,8 @@ DEFAULTS: dict = {
     "custom_fonts": {},
     # 主窗口是否可调整大小
     "window_resizable": True,
+    # 自动更新清单地址（version.json）；留空表示未配置更新源
+    "update_manifest_url": "",
     # 主窗口尺寸（像素）
     "window_width": 1200,
     "window_height": 800,

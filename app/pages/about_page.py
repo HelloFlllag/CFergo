@@ -7,14 +7,16 @@
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QRectF, QUrl
+from PySide6.QtCore import QObject, Qt, QRectF, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -91,6 +93,12 @@ def _copy(text: str) -> None:
         QApplication.clipboard().setText(text)
 
 
+class _UpdateBridge(QObject):
+    """把后台更新检查结果安全地投递回 GUI 线程。"""
+
+    finished = Signal(object)
+
+
 class AboutPage(QWidget):
     """关于页：作者横幅 + 项目介绍 + 公众号 + 协议 / 仓库 + 功能 + 免责。"""
 
@@ -116,6 +124,7 @@ class AboutPage(QWidget):
         scroll.setWidget(container)
 
         layout.addWidget(self._build_intro())
+        layout.addWidget(self._build_update())
         layout.addWidget(self._build_donate())
         layout.addWidget(self._build_license())
         layout.addWidget(self._build_credits())
@@ -184,6 +193,90 @@ class AboutPage(QWidget):
                 Qt.TextInteractionFlag.TextBrowserInteraction)
             layout.addWidget(issue)
         return card
+
+    # ------------------------------------------------------------- 版本更新
+    def _build_update(self) -> QWidget:
+        from app import __version__
+        from app import updater
+
+        card = self._card()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(6)
+
+        layout.addWidget(self._heading("版本更新"))
+        layout.addWidget(self._caption(f"当前版本：v{__version__}"))
+        layout.addWidget(self._caption(
+            "填写 version.json 的完整地址后即可检查更新；留空表示未配置更新源。"
+        ))
+
+        self._update_url_edit = QLineEdit()
+        self._update_url_edit.setPlaceholderText(
+            "https://example.com/version.json")
+        self._update_url_edit.setText(
+            updater.manifest_url_from_store(self.store))
+        layout.addWidget(self._update_url_edit)
+
+        self._update_status = self._caption("尚未检查更新。")
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self._btn("保存更新源", self._save_update_url))
+        self._update_btn = self._btn(
+            "检查更新", self._check_update, primary=True)
+        row.addWidget(self._update_btn)
+        row.addStretch(1)
+        layout.addLayout(row)
+        layout.addWidget(self._update_status)
+
+        self._update_bridge = _UpdateBridge(self)
+        self._update_bridge.finished.connect(self._on_update_checked)
+        return card
+
+    def _save_update_url(self) -> None:
+        from app import updater
+
+        url = self._update_url_edit.text().strip()
+        self.store.set(url, updater.MANIFEST_CONFIG_KEY)
+        self.store.save()
+        self._update_status.setText(
+            "更新源已保存。" if url else "已清空更新源。")
+
+    def _check_update(self) -> None:
+        from app import __version__
+        from app import updater
+
+        url = self._update_url_edit.text().strip()
+        if not url:
+            self._update_status.setText(
+                "未配置更新源：请先填写 version.json 地址并保存。")
+            return
+        self._update_btn.setEnabled(False)
+        self._update_status.setText("正在检查更新…")
+
+        def _worker() -> None:
+            try:
+                info = updater.check(__version__, url)
+            except Exception as exc:  # noqa: BLE001  后台线程不向外抛
+                info = updater.UpdateInfo(
+                    current=__version__, error=f"检查更新失败：{exc}")
+            self._update_bridge.finished.emit(info)
+
+        threading.Thread(target=_worker, name="update-check", daemon=True).start()
+
+    def _on_update_checked(self, info) -> None:
+        self._update_btn.setEnabled(True)
+        if info.error:
+            self._update_status.setText(info.error)
+        elif not info.has_update:
+            self._update_status.setText(
+                f"当前已是最新版本（v{info.current}）。")
+        else:
+            text = f"发现新版本 v{info.latest}"
+            if info.notes:
+                text += f"：{info.notes}"
+            if info.download_url:
+                text += f"\n下载地址：{info.download_url}"
+            self._update_status.setText(text)
 
     # ------------------------------------------------------------- 打赏
     def _build_donate(self) -> QWidget:

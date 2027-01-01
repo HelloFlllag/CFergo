@@ -22,12 +22,17 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 #: 版本清单默认地址（GitHub 仓库根目录，主分支）
 DEFAULT_MANIFEST_URL = ""
+#: 环境变量覆盖（便于 CI / 便携版指定更新源）
+MANIFEST_ENV = "ZENRO_UPDATE_MANIFEST_URL"
+#: 配置键（SettingsStore 根键，GUI「关于 → 版本更新」写入）
+MANIFEST_CONFIG_KEY = "update_manifest_url"
 #: 请求超时（秒）
 _TIMEOUT = 8
 
@@ -56,6 +61,23 @@ def parse_version(text: str) -> tuple[int, int, int]:
 def is_newer(remote: str, current: str) -> bool:
     """远端版本是否严格高于当前版本（语义化比较）。"""
     return parse_version(remote) > parse_version(current)
+
+
+def manifest_url_from_store(store: Any = None) -> str:
+    """按「配置 -> 环境变量 -> 内置默认值」的顺序解析更新清单地址。
+
+    ``store`` 可以是 :class:`app.store.SettingsStore`，也可以为 ``None``
+    （仅使用环境变量与默认值）。任何读取异常都降级为空串，不抛出。
+    """
+    url = ""
+    if store is not None:
+        try:
+            url = str(store.get(MANIFEST_CONFIG_KEY, default="") or "").strip()
+        except Exception:  # noqa: BLE001  配置不可用时继续回退
+            url = ""
+    if not url:
+        url = os.environ.get(MANIFEST_ENV, "").strip()
+    return url or DEFAULT_MANIFEST_URL.strip()
 
 
 @dataclass
@@ -150,13 +172,24 @@ def evaluate(raw: dict, current: str) -> UpdateInfo:
     return info
 
 
-def check(current: str, manifest_url: str = DEFAULT_MANIFEST_URL,
+def check(current: str, manifest_url: str | None = None,
           timeout: float = _TIMEOUT) -> UpdateInfo:
     """联网拉取 version.json 并判断是否需要更新。
 
     网络失败 / 解析失败不会抛异常，而是把原因写进 ``UpdateInfo.error``，
     调用方据此给出「无法检查更新」的提示。
+
+    ``manifest_url`` 为 ``None`` 时按 :func:`manifest_url_from_store` 解析；
+    解析结果为空时直接返回错误，不发起无效请求。
     """
+    if manifest_url is None:
+        manifest_url = manifest_url_from_store(None)
+    manifest_url = str(manifest_url).strip()
+    if not manifest_url:
+        return UpdateInfo(
+            current=current,
+            error="未配置更新源：请在「关于 → 版本更新」中填写 version.json 地址",
+        )
     try:
         import requests
     except ImportError:  # 理论上不会发生（requirements 已含 requests）
