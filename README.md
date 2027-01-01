@@ -2,7 +2,8 @@
 
 Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到的编解码、哈希、国密、进制转换、
 字符串处理、古典密码、JWT、图片隐写、压缩包分析、Web 信息收集、局域网传输等
-**46 个工具**收进一个桌面程序，开箱即用、无需联网（仅翻译 / OCR / Web 类工具需要网络）。
+**69 个工具**（含快捷访问、待办、MCP 服务等辅助入口）收进一个桌面程序，开箱即用、
+无需联网（仅翻译 / OCR / Web 类工具需要网络）。
 
 ###  项目截图
 
@@ -685,6 +686,37 @@ pyinstaller 28zenro.spec --noconfirm
 
 产物为单文件 `dist/28zenro.exe`，图标与内置字典随包分发。
 
+## 开发、测试与发布
+
+安装开发依赖（含 GUI、MCP 与测试工具）：
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+常用命令：
+
+```bash
+python -m pytest --cov --cov-report=term-missing   # 主项目 + MCP 测试与覆盖率
+python -m ruff check app lib cli.py main.py mcp/28zenro_mcp tests mcp/tests
+python -m compileall -q app lib cli.py main.py mcp/28zenro_mcp
+python scripts/check_version.py                     # 校验各处版本号一致
+```
+
+CI 配置见 `.github/workflows/ci.yml`，在 Ubuntu / Windows 的 Python 3.12 上运行上述检查。
+提交前也可启用 `pre-commit install`，自动执行 ruff 与换行/大文件检查。
+
+### 更新源配置
+
+自动更新使用 `version.json` 清单（模板见 `version.json.example`）。
+可在「关于 → 版本更新」中填写清单地址，或通过环境变量
+`ZENRO_UPDATE_MANIFEST_URL` 指定；留空时不会发起网络请求，并会给出明确提示。
+
+### 第三方插件与许可
+
+`mcp/plugins/` 下的 sqlmap、OneForAll、trufflehog 等为独立开源项目，
+许可证与分发注意事项见 `THIRD_PARTY_NOTICES.md` 和 `mcp/plugins/README.md`。
+
 ## 开源协议
 
 本项目**代码**基于 **Apache License 2.0** 开源：可自由使用、修改、分发（含商业用途），
@@ -709,8 +741,9 @@ pyinstaller 28zenro.spec --noconfirm
   （Bug 报告 / 功能请求 / 提问 / 安全漏洞），填写清楚问题描述、复现步骤、
   版本号与系统环境，方便快速定位与处理。
 - **提交代码**：请先 Fork 仓库，在独立分支上开发，并遵循根目录的
-  `pull_request_template.md` 说明（包含变更类型、关联 Issue、测试情况等）；
-  提交前请运行 `python mcp/server.py --selftest` 与 `--audit` 确认无回归。
+  `.github/pull_request_template.md` 说明（包含变更类型、关联 Issue、测试情况等）；
+  提交前请运行 `python -m pytest`、`python -m ruff check ...` 与
+  `python mcp/server.py --selftest` 确认无回归。
 - **安全漏洞**：涉及安全问题的报告请使用「安全漏洞」模板，避免在公开 issue 中
   直接披露可被利用的细节。
 
