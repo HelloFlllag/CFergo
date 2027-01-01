@@ -121,7 +121,6 @@ def _cases() -> list[tuple[str, str, str, dict[str, Any], Checker]]:
         ("微博凭证解析", "cn_attack", "split_pair", {"line": "wx123:secret"},
          ok()),
         # ---- LLM / 杂项纯函数
-        ("语言判断", "cn_llm", "detect_language", {"text": "hello"}, ok()),
         ("频道口令", "cn_misc", "generate_password", {}, ok()),
         ("本地 IP", "cn_misc", "lan_ips", {}, ok()),
         ("代理池状态", "cn_misc", "proxy_status", {}, ok()),

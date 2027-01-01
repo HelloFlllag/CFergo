@@ -41,7 +41,7 @@ DEFAULTS: dict = {
         "timeout": 120,
         # 自定义请求头：每行一个 "Key: Value"，可覆盖默认头（如网关鉴权）
         "headers": "",
-        # 对话模型（翻译用）
+        # 对话模型
         "model": "",
         # 嵌入模型
         "embedding_model": "",
@@ -49,18 +49,6 @@ DEFAULTS: dict = {
         "ocr_model": "",
         # 工具多模态模型（看图 / 识图类任务）
         "multimodal_model": "",
-        "system_prompt_zh": "",
-        "system_prompt_en": "",
-    },
-    # 键盘模拟默认参数
-    "key_sim": {
-        "rate": 20,
-        "duration": 10,
-        "delay": 3,
-        "protected_processes": (
-            "YuanShen.exe, GenshinImpact.exe, StarRail.exe, "
-            "ZenlessZoneZero.exe, BH3.exe, Client-Win64-Shipping.exe"
-        ),
     },
     # MD5 爆破默认参数
     "md5_crash": {
@@ -350,8 +338,6 @@ class SettingsStore:
         migrated["model"] = str(legacy.get("model", "")).strip()
         migrated["api_key"] = str(legacy.get("api_key", "")).strip()
         migrated["timeout"] = legacy.get("timeout", 120)
-        migrated["system_prompt_zh"] = legacy.get("system_prompt_zh", "")
-        migrated["system_prompt_en"] = legacy.get("system_prompt_en", "")
         loaded["llm"] = migrated
 
     def get(self, *keys, default=None):

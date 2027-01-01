@@ -4,7 +4,6 @@
 覆盖 ``lib.pomodoro``、``lib.proxy_pool``、``lib.lan_share`` 的**客户端**函数。
 
 刻意不暴露的能力（在 CONTRACT.md「未暴露方法」一节说明原因）
-- ``lib.key_simulator``：向当前焦点窗口注入键盘事件，属于桌面交互，不适合远程调用；
 - ``lib.lan_share`` 的 ``ShareServer`` / ``ShareState``：需要在本进程托管 HTTP
   服务与文件目录，属于本地服务生命周期，应由 GUI 管理；这里只提供客户端能力；
 - 各工具的 ``main()`` / 纯 UI 辅助函数。
@@ -216,6 +215,5 @@ GROUP = Group(
              "全局代理池状态与拉取验证；局域网文件共享的客户端能力。"),
     ops=OPS,
     guide=("番茄钟是**进程级单例**，多次调用共享同一个状态机。"
-           "共享服务端（ShareServer）不在本服务里托管，只提供客户端调用。"
-           "键盘模拟（key_simulator）属于桌面交互能力，未暴露。"),
+           "共享服务端（ShareServer）不在本服务里托管，只提供客户端调用。"),
 )

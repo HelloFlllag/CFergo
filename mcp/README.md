@@ -3,7 +3,7 @@
 基于本项目 `lib/` 的全部方法 + `mcp/plugins/` 下的 **5 个第三方工具**，
 构建的 MCP (Model Context Protocol) 服务器。把密码学、编解码、Web 信息收集、
 扫描爆破、图片隐写、大模型、以及 sqlmap / TruffleHog / OneForAll 等三方工具
-统一包装成 **17 个工具（293 个 op）**，供 Claude Desktop / Cursor /
+统一包装成 **17 个工具（290 个 op）**，供 Claude Desktop / Cursor /
 Cherry Studio / 自研 Agent 调用。
 
 - 文档：[CONTRACT.md](CONTRACT.md)（方法契约，全部 op 的参数 / 返回 / 风险）
@@ -82,7 +82,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 ## 在 GUI 里查看 / 管理已注册工具
 
 状态管理页（侧边栏「MCP 服务」→「工具注册」标签页）直接读取
-``cfergo_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 293 op，
+``cfergo_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 290 op，
 含插件）：
 
 - 左列勾选 = 注册、取消勾选 = 禁用该工具组；``cn_help`` 是宿主的发现 /
@@ -208,7 +208,7 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 | `cn_web` | 22 | Web Fuzz、JSFinder、指纹识别、历史收录、CIDR 扫描、DNS |
 | `cn_scan` | 13 | 目录爆破、端口扫描、参数 Fuzz、源码泄露、多地 Ping |
 | `cn_attack` | 24 | SSTI、MySQL 指纹/爆破、公众号凭证、ZIP 解压/伪加密/CRC/爆破、哈希爆破 |
-| `cn_llm` | 7 | 模型列表、对话、向量、OCR、中英互译 |
+| `cn_llm` | 4 | 模型列表、对话、向量、OCR |
 | `cn_misc` | 22 | 番茄钟、代理池、局域网共享客户端 |
 | `cn_plugin` | 4 | 第三方插件：发现 / 详情 / 体检 / 受控直调 |
 | `cn_sqlmap` | 7 | sqlmap：注入探测、dbs/tables/columns/dump、tamper 枚举 |

@@ -275,11 +275,9 @@ result = cipher_fuzz.run(text, key="", offset=None, targets=..., log=None)
 
 ---
 
-## 8. 翻译与 LLM — `lib/translate_codec.py` / `lib/llm_codec.py`
+## 8. LLM — `lib/llm_codec.py`
 | 函数 | 返回 |
 |---|---|
-| `translate(data, base_url, model, timeout=120, api_key, ...) -> str` | 中英互译 |
-| `detect_language(text) -> str` | 语种检测 |
 | `llm_codec.chat(base_url, model, messages, ...) -> str` | 对话 |
 | `llm_codec.embed(base_url, model, text, ...) -> list[float]` | 向量 |
 | `llm_codec.ocr_image(base_url, model, image_path, ...) -> str` | OCR |
@@ -498,16 +496,7 @@ p.start() / p.pause() / p.resume() / p.reset() / p.skip() / p.tick()
 p.remaining / p.progress / p.phase / p.round_done
 ```
 
-### 10.2 键盘模拟 — `lib/key_simulator.py`
-```python
-sim = key_simulator.KeySimulator(dry_run=False)
-sim.start(text, rate, duration) -> Plan
-sim.stop() / sim.wait()
-key_simulator.build_plan(text, rate, duration) -> Plan  # 纯计划，不执行
-```
-**场景**：模拟物理键盘输入（Windows 扫描码）。
-
-### 10.3 局域网传输 — `lib/lan_share.py`
+### 10.2 局域网传输 — `lib/lan_share.py`
 ```python
 server = lan_share.ShareServer(service_name, port=0)
 server.start(on_event) -> int  # 返回实际端口
@@ -521,7 +510,7 @@ lan_share.client_upload(base, token, path)
 lan_share.client_download(base, token, filename, dest_dir)
 ```
 
-### 10.4 MD5/SHA 爆破 — `lib/md5_crash.py`
+### 10.3 MD5/SHA 爆破 — `lib/md5_crash.py`
 ```python
 cracker = md5_crash.Md5Cracker()
 cracker.start(md5_value, min_len, max_len, worker_num, thread_num, charset, ...)
@@ -618,8 +607,8 @@ python mcp/server.py --selftest     # 契约审计 + 冒烟（CI 用）
 | 字符串 | `url_codec` `ascii_codec` `entity_codec` `esolang` `to_lower` `to_upper` `text_count` `text_diff` `text_dedup` `text_dedup_stats` `json_tool` |
 | 字符 | `caesar` `pigpen` `morse` |
 | JWT | `jwt_tool` |
-| Web | `jsfinder` `web_fuzz` `fingerprint` `dns_tool` `hostsearch` `subdomain_brute` `param_fuzz` `httpscan` `leak_scan` `port_scan` `mysql_brute` `ping_probe` `wechat_check` `ssti_finder` `http_requester` `browser`（仅 GUI，QtWebEngine 内嵌浏览器，无 lib 纯函数） |
-| Misc | `translate` `key_simulate` `watermark` `zip_crack` `file_hex` `pomodoro` `lan_share` |
+| Web | `jsfinder` `web_fuzz` `fingerprint` `dns_tool` `hostsearch` `subdomain_brute` `param_fuzz` `httpscan` `leak_scan` `port_scan` `mysql_brute` `ping_probe` `wechat_check` `ssti_finder` `browser`（仅 GUI，QtWebEngine 内嵌浏览器，无 lib 纯函数） |
+| Misc | `watermark` `zip_crack` `file_hex` `pomodoro` `lan_share` |
 | 快捷访问 | `quick_access`（仅 GUI，链接图标收藏夹，配置存 `config.json` 的 `quick_access` 节） |
 
 > 通过 `app.registry.get_tool(tool_id)` 可取得 `ToolSpec`（含 `enc`/`dec` 纯函数、`params` 参数 schema、`fuzz` 参与方式）。

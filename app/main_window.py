@@ -38,14 +38,12 @@ _CATEGORY_ICONS = {
     registry.CATEGORY_STRING: FluentIcon.FONT,
     registry.CATEGORY_CHAR: FluentIcon.EDIT,
     registry.CATEGORY_JWT: FluentIcon.TAG,
-    registry.CATEGORY_TRANSLATE: FluentIcon.LANGUAGE,
     registry.CATEGORY_WEB: FluentIcon.GLOBE,
     registry.CATEGORY_TOOLS: FluentIcon.APPLICATION,
     registry.CATEGORY_EFFICIENCY: FluentIcon.STOP_WATCH,
     registry.CATEGORY_TRANSFER: FluentIcon.SHARE,
     registry.CATEGORY_PAYLOAD: FluentIcon.CODE,
     registry.CATEGORY_MCP: FluentIcon.ROBOT,
-    registry.CATEGORY_FUN: FluentIcon.PHOTO,
 }
 
 
@@ -276,7 +274,6 @@ class MainWindow(FluentWindow):
             registry.HUB_MISC: FluentIcon.APPLICATION,
             registry.HUB_PAYLOAD: FluentIcon.CODE,
             registry.HUB_MCP: FluentIcon.ROBOT,
-            registry.HUB_ENTER: FluentIcon.PHOTO,
         }
         for hub, label in registry.HUBS:
             parent = nav.addItem(

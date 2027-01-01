@@ -4,7 +4,7 @@
 三个分区：
 - 外观：明 / 暗主题切换（GitHub Primer 双主题），即时生效并落盘；
 - 模型服务（OpenAI 兼容）：地址 / API Key / 对话·嵌入·OCR·多模态模型 /
-  超时 / 自定义 Header / 翻译提示词，可一键获取可用模型列表；
+  超时 / 自定义 Header，可一键获取可用模型列表；
 - 图片工具：输出位置（默认应用根目录下 output 文件夹，可自定义）。
 - 压缩包工具：输出位置（修复副本 / 解密提取的落盘目录，可自定义）。
 
@@ -801,8 +801,6 @@ class SettingsPage(QWidget):
             combo.setCurrentText(str(llm.get(key, "")))
             combo.blockSignals(False)
         self.headers_edit.setPlainText(str(llm.get("headers", "")))
-        self.prompt_zh_edit.setPlainText(str(llm.get("system_prompt_zh", "")))
-        self.prompt_en_edit.setPlainText(str(llm.get("system_prompt_en", "")))
 
         wm = self.store.get("watermark", default={}) or {}
         self.wm_outdir_edit.setText(str(wm.get("output_dir", "")))
@@ -870,9 +868,9 @@ class SettingsPage(QWidget):
         self.api_key_edit.setPlaceholderText("sk-…（本地服务可留空）")
         form.addRow("API Key（可选）", self.api_key_edit)
 
-        # 四类模型：对话（翻译）/ 嵌入 / OCR / 多模态
+        # 四类模型：对话 / 嵌入 / OCR / 多模态
         self.model_combo = self._make_model_combo(str(llm.get("model", "")))
-        form.addRow("对话模型（翻译）", self.model_combo)
+        form.addRow("对话模型", self.model_combo)
         self.embedding_combo = self._make_model_combo(
             str(llm.get("embedding_model", "")))
         form.addRow("嵌入模型", self.embedding_combo)
@@ -890,7 +888,7 @@ class SettingsPage(QWidget):
 
         layout.addLayout(form)
 
-        # 高级设置（默认折叠）：自定义 Header + 中英文提示词
+        # 高级设置（默认折叠）：自定义 Header
         self.adv_header_btn = QPushButton("高级设置 ▼")
         self.adv_header_btn.setObjectName("ghbtn")
         self.adv_header_btn.setCheckable(True)
@@ -914,20 +912,6 @@ class SettingsPage(QWidget):
             "X-Custom-Header: value\nAnother-Header: value")
         self.headers_edit.setFixedHeight(54)
         adv_layout.addWidget(self.headers_edit)
-
-        adv_layout.addWidget(QLabel("中文方向提示词（留空用内置默认值）"))
-        self.prompt_zh_edit = QTextEdit()
-        self.prompt_zh_edit.setObjectName("io")
-        self.prompt_zh_edit.setPlainText(str(llm.get("system_prompt_zh", "")))
-        self.prompt_zh_edit.setFixedHeight(64)
-        adv_layout.addWidget(self.prompt_zh_edit)
-
-        adv_layout.addWidget(QLabel("英文方向提示词（留空用内置默认值）"))
-        self.prompt_en_edit = QTextEdit()
-        self.prompt_en_edit.setObjectName("io")
-        self.prompt_en_edit.setPlainText(str(llm.get("system_prompt_en", "")))
-        self.prompt_en_edit.setFixedHeight(64)
-        adv_layout.addWidget(self.prompt_en_edit)
 
         layout.addWidget(self.advanced_box)
         self.advanced_box.setVisible(False)
@@ -1002,7 +986,7 @@ class SettingsPage(QWidget):
         self.model_status.setText(f"获取模型失败：{reason}")
 
     def _toggle_advanced(self) -> None:
-        """展开 / 折叠「高级设置」（自定义 Header + 提示词）。"""
+        """展开 / 折叠「高级设置」（自定义 Header）。"""
         expanded = self.adv_header_btn.isChecked()
         self.advanced_box.setVisible(expanded)
         self.adv_header_btn.setText("高级设置 ▲" if expanded else "高级设置 ▼")
@@ -1018,10 +1002,6 @@ class SettingsPage(QWidget):
         self.store.setv(self.multimodal_combo.currentText().strip(),
                         "llm", "multimodal_model")
         self.store.setv(self.headers_edit.toPlainText(), "llm", "headers")
-        self.store.setv(self.prompt_zh_edit.toPlainText(),
-                        "llm", "system_prompt_zh")
-        self.store.setv(self.prompt_en_edit.toPlainText(),
-                        "llm", "system_prompt_en")
         self.store.save()
         self.model_status.setText("已保存模型配置。")
 

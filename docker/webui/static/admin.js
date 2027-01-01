@@ -57,7 +57,14 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data || !data.mcp) return;
-          statusEl.textContent = data.mcp.ready ? "运行中" : (data.mcp.running ? "启动中 / 未就绪" : "已停止");
+          var ready = !!data.mcp.ready;
+          var running = !!data.mcp.running;
+          statusEl.textContent = ready ? "运行中" : (running ? "启动中 / 未就绪" : "已停止");
+          var dot = statusEl.parentNode && statusEl.parentNode.querySelector(".dot");
+          if (dot) {
+            dot.classList.remove("ok", "warn", "bad");
+            dot.classList.add(ready ? "ok" : (running ? "warn" : "bad"));
+          }
         })
         .catch(function () {});
     }, 5000);

@@ -189,7 +189,7 @@ class AboutPage(QWidget):
         layout.addWidget(self._caption(
             "CFergo 是面向 CTF 比赛与日常安全测试的 Hello World 编解码 / "
             "密码学工具箱，把密码 Fuzz / Base / ROT / 哈希 / 进制 / 字符串处理 / "
-            "凯撒猪圈 / JWT / 智能翻译 / 键盘模拟 / MD5 爆破 / 图片工具 / "
+            "凯撒猪圈 / JWT / MD5 爆破 / 图片工具 / "
             "压缩包分析 / 主机探针 / 源码泄露与目录爆破 / 端口爆破 / MySQL 爆破 / 局域网传输等常用工具整合进一个单窗体应用，"
             "开箱即用。"
         ))

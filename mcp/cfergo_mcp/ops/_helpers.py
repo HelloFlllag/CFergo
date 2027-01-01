@@ -77,8 +77,6 @@ def llm_defaults() -> dict[str, Any]:
         "embedding_model": str(conf.get("embedding_model") or ""),
         "ocr_model": str(conf.get("ocr_model") or ""),
         "multimodal_model": str(conf.get("multimodal_model") or ""),
-        "system_prompt_zh": str(conf.get("system_prompt_zh") or ""),
-        "system_prompt_en": str(conf.get("system_prompt_en") or ""),
     }
 
 

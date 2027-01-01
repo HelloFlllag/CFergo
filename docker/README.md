@@ -11,15 +11,19 @@
 
 ## 界面截图
 
-| 登录页 | 概览 |
+界面按 Apple HIG 风格设计，跟随系统自动切换浅色 / 深色外观；窄屏下侧边栏转为底部标签栏。
+
+| 登录页 | 概览（浅色） |
 | --- | --- |
 | ![登录页](../docs/screenshots/webui-login.png) | ![概览](../docs/screenshots/webui-dashboard.png) |
+
+| 概览（深色） | 修改密码 |
+| --- | --- |
+| ![概览（深色）](../docs/screenshots/webui-dashboard-dark.png) | ![修改密码](../docs/screenshots/webui-security.png) |
 
 | API 密钥 | MCP 接口 |
 | --- | --- |
 | ![API 密钥](../docs/screenshots/webui-keys.png) | ![MCP 接口](../docs/screenshots/webui-tools.png) |
-
-![修改密码](../docs/screenshots/webui-security.png)
 
 ## 快速开始
 

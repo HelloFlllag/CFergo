@@ -79,8 +79,6 @@ class GitHubPalette:
     UI_PLACEHOLDER_INPUT = "在此粘贴待处理内容…"
     UI_PLACEHOLDER_OUTPUT = "执行后在此显示结果…"
     UI_SUFFIX_FAILED = "失败"
-    UI_TRANSLATING = "翻译中，请稍候…"
-    UI_TRANSLATE_FAILED = "翻译失败"
     # 键盘模拟
     ALGO_KEY_SIMULATE = "模拟输入"
     UI_KEY_SIM_BTN_START = "开始"

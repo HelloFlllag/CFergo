@@ -2,7 +2,7 @@
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
-工具组 17 个，op 合计 293 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
+工具组 17 个，op 合计 290 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
 ## 1. 调用约定
 
@@ -2080,9 +2080,9 @@ SSTI 模板注入探测；MySQL 指纹与登录爆破；微信公众号凭证校
 
 </details>
 
-### cn_llm —— 大模型：对话 / 向量 / OCR / 翻译
+### cn_llm —— 大模型：对话 / 向量 / OCR
 
-OpenAI 兼容接口：模型列表、对话补全、文本向量、图片 OCR；中英互译。地址与模型默认读 config.json 的 llm 节。
+OpenAI 兼容接口：模型列表、对话补全、文本向量、图片 OCR。地址与模型默认读 config.json 的 llm 节。
 
 > base_url / model / api_key 留空即用配置值；请求里传值只对本次调用生效，不会写回配置文件。
 
@@ -2092,9 +2092,6 @@ OpenAI 兼容接口：模型列表、对话补全、文本向量、图片 OCR；
 | `chat` | `base_url`, `model`, `messages*`, `timeout`, `api_key`, `headers`, `temperature` | str：模型回复文本 | `network` |
 | `embed` | `base_url`, `model`, `text*`, `timeout`, `api_key`, `headers` | list[float]：向量 | `network` |
 | `ocr_image` | `base_url`, `model`, `image_path*`, `prompt`, `timeout`, `api_key`, `headers` | str：识别出的文本 | `network` |
-| `translate` | `data*`, `base_url`, `model`, `timeout`, `api_key`, `system_prompt_zh`, `system_prompt_en`, `headers` | str：译文 | `network` |
-| `detect_language` | `text*` | str：语言标识 | `safe` |
-| `target_language` | `text*` | str：目标语言标识 | `safe` |
 
 <details><summary>参数详情</summary>
 
@@ -2138,35 +2135,13 @@ OpenAI 兼容接口：模型列表、对话补全、文本向量、图片 OCR；
 - `headers`，默认 `''`，`str`：自定义请求头，多行 ``Key: Value``
 - 返回：str：识别出的文本
 
-**`translate`**（lib.translate_codec）—— 中英互译（自动判断方向，走 OpenAI 兼容接口）。
-
-- `data`，**必填**，`str`：待翻译文本
-- `base_url`，默认 `''`，`str`：服务地址；留空用配置
-- `model`，默认 `''`，`str`：对话模型名；留空用配置 llm.model
-- `timeout`，默认 `0.0`，`float`，范围 0~+∞：超时秒数；0 表示用配置值
-- `api_key`，默认 `''`，`str`：API Key；留空用配置
-- `system_prompt_zh`，默认 `''`，`str`：英译中时的系统提示词；留空用配置
-- `system_prompt_en`，默认 `''`，`str`：中译英时的系统提示词；留空用配置
-- `headers`，默认 `''`，`str`：自定义请求头，多行 ``Key: Value``
-- 返回：str：译文
-
-**`detect_language`**（lib.translate_codec）—— 判断文本语言（zh / en / other）。
-
-- `text`，**必填**，`str`：文本
-- 返回：str：语言标识
-
-**`target_language`**（lib.translate_codec）—— 判断译文目标语言：中文输入译英，其余译中。
-
-- `text`，**必填**，`str`：文本
-- 返回：str：目标语言标识
-
 </details>
 
 ### cn_misc —— 杂项：番茄钟 / 代理池 / 局域网共享客户端
 
 番茄钟状态机（开始 / 暂停 / 继续 / 跳过 / 重置 / 查询）；全局代理池状态与拉取验证；局域网文件共享的客户端能力。
 
-> 番茄钟是**进程级单例**，多次调用共享同一个状态机。共享服务端（ShareServer）不在本服务里托管，只提供客户端调用。键盘模拟（key_simulator）属于桌面交互能力，未暴露。
+> 番茄钟是**进程级单例**，多次调用共享同一个状态机。共享服务端（ShareServer）不在本服务里托管，只提供客户端调用。
 
 | op | 参数（`*` = 必填） | 返回 | 风险 |
 | --- | --- | --- | --- |
@@ -2704,7 +2679,6 @@ FileSensor 二次封装：爬目标站点并按爬取结果生成敏感文件探
 
 | 模块 | 未暴露内容 | 原因 |
 | --- | --- | --- |
-| `lib.key_simulator` | 全部 | 向当前焦点窗口注入键盘事件，属于桌面交互，远程调用无意义且有风险 |
 | `lib.lan_share` | `ShareServer` / `ShareState` / `ShareRequestHandler` | 需要在本进程托管 HTTP 服务与文件目录，属于 GUI 生命周期；客户端能力（channels/join/files/upload/download/leave）已暴露 |
 | 各模块 | `main(argv)` 入口 | 命令行入口，工具调用不需要 |
 | `lib.web_fuzz` 等 | 图形化辅助（`to_text` 已暴露，`row` 类转换未暴露） | 面向界面表格的格式转换 |

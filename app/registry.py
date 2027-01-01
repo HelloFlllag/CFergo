@@ -7,7 +7,6 @@ from typing import Any, Callable
 
 # lib.text_dedup 在模块级被下面的 DEDUP_* 常量引用（lib 不反向依赖 app，无循环）。
 from lib import text_dedup
-from lib import gensh_wallpapper
 from lib.basex_fuzz import fuzz_basex
 
 # ---------------------------------------------------------------------------
@@ -20,15 +19,13 @@ CATEGORY_GM = "gm"                # 国密（SM2 / SM3 / SM4）
 CATEGORY_NUMBER = "number"        # 进制互转
 CATEGORY_STRING = "string"        # 字符串编码工具
 CATEGORY_CHAR = "char"            # 字符加解密（凯撒 / 猪圈）
-CATEGORY_TRANSLATE = "translate"  # 翻译
 CATEGORY_WEB = "web"              # Web 信息收集
 CATEGORY_EFFICIENCY = "efficiency"  # 效率工具（番茄时钟）
 CATEGORY_TRANSFER = "transfer"    # 局域网传输（HTTP 共享 / 加入频道）
-CATEGORY_TOOLS = "tools"          # 独立工具（键盘模拟 / 图片 / 压缩包）
+CATEGORY_TOOLS = "tools"          # 独立工具（图片 / 压缩包等）
 CATEGORY_JWT = "jwt"              # JWT（解析 / 校验 / 创建）
 CATEGORY_PAYLOAD = "payload"      # Payload 管理器（Java / PHP / Python）
 CATEGORY_MCP = "mcp"              # MCP 服务状态管理
-CATEGORY_FUN = "fun"              # 娱乐
 CATEGORY_QUICK = "quick_access"   # 快捷访问（自定义链接 / 分组）
 
 # ---------------------------------------------------------------------------
@@ -39,7 +36,6 @@ HUB_WEB = "web"
 HUB_MISC = "misc"
 HUB_PAYLOAD = "payload"
 HUB_MCP = "mcp"
-HUB_ENTER = "enter"
 #: 快捷访问是侧边栏的独立入口（不在 HUBS 手风琴里，由主窗单独挂载）
 HUB_QUICK = "quick"
 
@@ -49,8 +45,7 @@ HUBS: tuple[tuple[str, str], ...] = (
     (HUB_WEB, "Web 安全"),
     (HUB_MISC, "Misc"),
     (HUB_PAYLOAD, "Payload"),
-    (HUB_MCP, "MCP"),
-    (HUB_ENTER, "娱乐")
+    (HUB_MCP, "MCP")
 )
 
 #: 分类 → 默认入口。个别工具可在 ToolSpec.hub 里覆盖。
@@ -64,13 +59,11 @@ HUB_OF_CATEGORY: dict[str, str] = {
     CATEGORY_HASH: HUB_CRYPTO,
     CATEGORY_GM: HUB_CRYPTO,
     CATEGORY_WEB: HUB_WEB,
-    CATEGORY_TRANSLATE: HUB_MISC,
     CATEGORY_TOOLS: HUB_MISC,
     CATEGORY_EFFICIENCY: HUB_MISC,
     CATEGORY_TRANSFER: HUB_MISC,
     CATEGORY_PAYLOAD: HUB_PAYLOAD,
     CATEGORY_MCP: HUB_MCP,
-    CATEGORY_FUN: HUB_ENTER,
     CATEGORY_QUICK: HUB_QUICK,
 }
 
@@ -85,13 +78,11 @@ CATEGORIES: tuple[tuple[str, str], ...] = (
     (CATEGORY_STRING, "字符串工具"),
     (CATEGORY_CHAR, "字符加解密"),
     (CATEGORY_JWT, "JWT"),
-    (CATEGORY_TRANSLATE, "翻译"),
     (CATEGORY_WEB, "Web信息收集"),
     (CATEGORY_EFFICIENCY, "效率工具"),
     (CATEGORY_TRANSFER, "局域网传输"),
     (CATEGORY_TOOLS, "工具箱"),
     (CATEGORY_PAYLOAD, "Payload"),
-    (CATEGORY_FUN, "娱乐"),
     (CATEGORY_MCP, "MCP 服务"),
 )
 
@@ -542,17 +533,7 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         keywords="morse 摩斯 摩丝 电码 电报",
     ))
 
-    # -- 翻译 / 独立工具（页面形态） ---------------------------------------
-    tools.append(ToolSpec(
-        id="translate", name="智能翻译", category=CATEGORY_TRANSLATE,
-        kind=KIND_PAGE, description="中英自动互译（OpenAI 兼容模型）",
-        page="app.pages.translate_page:TranslatePage",
-    ))
-    tools.append(ToolSpec(
-        id="key_simulate", name="键盘输入模拟", category=CATEGORY_TOOLS,
-        kind=KIND_PAGE, description="按速率与时长模拟物理键盘按键",
-        page="app.pages.key_sim_page:KeySimPage",
-    ))
+    # -- 独立工具（页面形态） -----------------------------------------------
     tools.append(ToolSpec(
         id="watermark", name="图片工具", category=CATEGORY_TOOLS,
         kind=KIND_PAGE, description="可见水印 / LSB 隐写 / 图片转 Base64 / OCR 文字识别",
@@ -643,14 +624,6 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         kind=KIND_PAGE,
         description="自动发现 URL 接受的 HTTP 参数名（GET/POST/JSON/XML，整合 Arjun 引擎）",
         page="app.pages.param_fuzz_page:ParamFuzzPage",
-    ))
-    # HTTP 请求器（类 Burp Repeater/Intruder，不抓包：自己构造并发送请求）
-    tools.append(ToolSpec(
-        id="http_requester", name="HTTP 请求器", category=CATEGORY_WEB,
-        kind=KIND_PAGE,
-        description="参数 / 请求头 / 请求体自定义，{{payload}} 标记 + 常量 / 循环"
-                    "（Sniper 等 4 种攻击类型），密码学接口批量加密载荷",
-        page="app.pages.http_requester_page:HttpRequesterPage",
     ))
     tools.append(ToolSpec(
         id="httpscan", name="主机探针", category=CATEGORY_WEB,
@@ -782,13 +755,6 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         description="管理 CFergo MCP HTTP 服务：启动 / 停止 / 重启、"
                     "状态检测与实时日志",
         page="app.pages.mcp_server_page:McpServerPage",
-    ))
-
-    tools.append(ToolSpec(
-        id="gens_wallpaper", name="原神壁纸", category=CATEGORY_FUN,
-        kind=KIND_PAGE,
-        description="随机获取一张原神壁纸，API 提供者 https://xxapi.cn/doc/ys",
-        page="app.pages.gensh_wallpaper_page:GenshWallpaperPage",
     ))
 
     return tuple(tools)
@@ -1018,4 +984,3 @@ def fuzzable_tools() -> tuple[ToolSpec, ...]:
     所有**可参与**密码 Fuzz 的工具（供设置页列出开关）。
     """
     return tuple(tool for tool in REGISTRY if tool.fuzz_participates)
-

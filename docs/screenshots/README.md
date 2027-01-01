@@ -16,6 +16,7 @@
 | `misc-tools-dark.png` / `misc-tools-light.png` | 工具箱页（深色 / 浅色） |
 | `webui-login.png` | Docker Web 管理后台登录页 |
 | `webui-dashboard.png` | Web 管理后台概览 |
+| `webui-dashboard-dark.png` | Web 管理后台概览（深色外观） |
 | `webui-keys.png` | API 密钥管理 |
 | `webui-tools.png` | MCP 接口（工具组）管理 |
 | `webui-security.png` | 修改管理员密码 |

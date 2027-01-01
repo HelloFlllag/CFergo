@@ -71,8 +71,6 @@ _FALLBACK: dict[str, Any] = {
         "embedding_model": "",
         "ocr_model": "",
         "multimodal_model": "",
-        "system_prompt_zh": "",
-        "system_prompt_en": "",
     },
     "proxy_pool": {
         "enabled": False,

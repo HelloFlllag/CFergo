@@ -466,23 +466,71 @@ NAV_ITEMS = [
     ("/security", "修改密码", "security"),
 ]
 
+# 内联 SVG 线性图标（统一 24 viewBox / 1.8 描边，随文字颜色变化）
+_NAV_ICONS = {
+    "dashboard": (
+        '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/>'
+        '<rect x="13.5" y="3.5" width="7" height="7" rx="2"/>'
+        '<rect x="3.5" y="13.5" width="7" height="7" rx="2"/>'
+        '<rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'
+    ),
+    "keys": (
+        '<circle cx="8" cy="15.5" r="4"/>'
+        '<path d="M11 12.5 20 3.5M16.5 7l3 3M14 9.5l2 2"/>'
+    ),
+    "tools": (
+        '<path d="M9 3v6M15 3v6"/>'
+        '<path d="M7 9h10v2.5a5 5 0 0 1-5 5 5 5 0 0 1-5-5V9z"/>'
+        '<path d="M12 16.5V21"/>'
+    ),
+    "security": (
+        '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/>'
+        '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'
+    ),
+}
+
+
+def _nav_icon(key: str) -> str:
+    return (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
+        'aria-hidden="true" focusable="false">'
+        f"{_NAV_ICONS.get(key, '')}</svg>"
+    )
+
+
+def _flash(msg: str, level: str) -> str:
+    if not msg:
+        return ""
+    error = level == "error"
+    css = "flash error" if error else "flash ok"
+    role = "alert" if error else "status"
+    icon = "!" if error else "✓"
+    return (
+        f'<div class="{css}" role="{role}">'
+        f'<span class="flash-icon" aria-hidden="true">{icon}</span>'
+        f"<span>{esc(msg)}</span></div>"
+    )
+
 
 def layout(title: str, active: str, user: str, body: str, msg: str | None = None,
            level: str = "ok") -> str:
-    nav_html = "".join(
-        f'<a class="nav-item{" active" if key == active else ""}" href="{href}">'
-        f'<span class="nav-dot"></span>{label}</a>'
-        for href, label, key in NAV_ITEMS
-    )
-    flash = ""
-    if msg:
-        css = "flash error" if level == "error" else "flash ok"
-        flash = f'<div class="{css}">{esc(msg)}</div>'
+    nav_parts = []
+    for href, label, key in NAV_ITEMS:
+        is_active = key == active
+        current = ' aria-current="page"' if is_active else ""
+        nav_parts.append(
+            f'<a class="nav-item{" active" if is_active else ""}" href="{href}"{current}>'
+            f"{_nav_icon(key)}<span>{label}</span></a>"
+        )
+    nav_html = "".join(nav_parts)
+    flash = _flash(msg or "", level)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{esc(title)} · CFergo MCP 管理后台</title>
 <link rel="stylesheet" href="/static/admin.css">
 </head>
@@ -490,7 +538,6 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">
-      <div class="brand-logo">C</div>
       <div>
         <div class="brand-name">CFergo</div>
         <div class="brand-sub">MCP 控制台</div>
@@ -504,8 +551,17 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
   </aside>
   <main class="main">
     <header class="topbar">
-      <h1>{esc(title)}</h1>
-      <div class="topbar-right">v{esc(MCP_VERSION)}</div>
+      <div class="topbar-left">
+        <span class="mobile-brand" aria-hidden="true">C</span>
+        <h1>{esc(title)}</h1>
+      </div>
+      <div class="topbar-right">
+        <span class="mobile-user">
+          <span class="avatar" aria-hidden="true">{esc(user[:1].upper())}</span>
+          <form method="post" action="/logout"><button class="btn ghost small" type="submit">退出登录</button></form>
+        </span>
+        <span class="ver-pill">v{esc(MCP_VERSION)}</span>
+      </div>
     </header>
     {flash}
     {body}
@@ -517,15 +573,13 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
 
 
 def login_page(msg: str | None = None, level: str = "ok", username: str = "") -> str:
-    flash = ""
-    if msg:
-        css = "flash error" if level == "error" else "flash ok"
-        flash = f'<div class="{css}">{esc(msg)}</div>'
+    flash = _flash(msg or "", level)
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>登录 · CFergo MCP 管理后台</title>
 <link rel="stylesheet" href="/static/admin.css">
 </head>
@@ -866,8 +920,8 @@ async def tools_page(request: Request) -> Response:
 <div class="tool-card{" off" if not enabled else ""}">
   <div class="tool-head">
     <label class="switch">
-      <input type="checkbox" name="enabled" value="{esc(g.name)}" {checked} {disabled_attr}>
       {hidden}
+      <input type="checkbox" name="enabled" value="{esc(g.name)}" {checked} {disabled_attr} aria-label="启用工具组 {esc(g.name)}（{esc(g.title)}）">
       <span class="slider"></span>
     </label>
     <div class="tool-title">

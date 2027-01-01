@@ -1,6 +1,6 @@
 # CFergo 新增工具/方法完整流程
 
-> 以「原神随机壁纸」为实例。项目已完成「插槽化」改造：新增任何工具（纯函数型
+> 以「演示接口」为实例。项目已完成「插槽化」改造：新增任何工具（纯函数型
 > 或页面型）都**只需写一个文件**，无需改主仓库代码。本文档分「页面型工具」和
 > 「纯函数型工具」两条路径，最后附可选的 CLI/MCP 扩展与验证清单。
 
@@ -30,17 +30,17 @@ lib/xxx.py               ← 纯函数层（真正的"方法"逻辑，禁止 imp
 
 ---
 
-## 二、页面型工具（完整实例：原神随机壁纸）
+## 二、页面型工具（完整实例：演示接口）
 
 页面型工具（`KIND_PAGE` / `KIND_EMBEDDED`）需要写一个 `QWidget` 页面类，
 并用 `@tool(..., page="模块:类名")` 挂载。**一个文件搞定**，页面类和注册
 声明放一起（推荐放 `app/tools/` 或 `plugins/`）。
 
-### 完整示例：`plugins/gensh_wallpaper.py`
+### 完整示例：`plugins/demo_tool.py`
 
 ```python
 # -*- coding: utf-8 -*-
-"""原神随机壁纸页：进入即自动拉取一张，右侧展示，可换一张 / 保存。"""
+"""演示工具页：进入即自动拉取一张图片，右侧展示，可换一张 / 保存。"""
 from __future__ import annotations
 
 import requests
@@ -49,12 +49,12 @@ from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
-from app.registry import CATEGORY_FUN, KIND_PAGE, tool
+from app.registry import CATEGORY_TOOLS, KIND_PAGE, tool
 
-URI = "https://v2.xxapi.cn/api/ys?return=json"
+URI = "https://example.com/api/image"
 
 
-def _download_wallpaper() -> bytes:
+def _download_image() -> bytes:
     """请求接口拿到图片直链，再下载图片字节。"""
     rep = requests.get(URI, timeout=10)
     rep.raise_for_status()
@@ -70,14 +70,14 @@ class _Worker(QThread):
 
     def run(self) -> None:
         try:
-            data = _download_wallpaper()
+            data = _download_image()
         except Exception as exc:  # noqa: BLE001
             self.done_err.emit(str(exc))
             return
         self.done_ok.emit(data)
 
 
-class GenshWallpaperPage(QWidget):
+class DemoToolPage(QWidget):
     def __init__(self, theme, store, parent=None):
         super().__init__(parent)
         self.theme = theme
@@ -119,10 +119,10 @@ class GenshWallpaperPage(QWidget):
 
 # 注册声明：page 用 "模块路径:类名" 字符串（懒加载，规避循环导入）
 @tool(
-    "gens_wallpaper", name="原神壁纸", category=CATEGORY_FUN,
+    "demo_tool", name="演示工具", category=CATEGORY_TOOLS,
     kind=KIND_PAGE,
-    page="plugins.gensh_wallpaper:GenshWallpaperPage",
-    description="随机获取一张原神壁纸（xxapi 免费接口）",
+    page="plugins.demo_tool:DemoToolPage",
+    description="获取演示接口图片（示例）",
 )
 def _register() -> None:
     """仅作挂载声明，函数体可为空（装饰器已登记元数据）。"""
@@ -200,22 +200,22 @@ def _register() -> None:
 
 ## 四、新增分类（仅当需要新的大类时）
 
-若工具需要一个新的大类（如「娱乐」），需在 `app/registry.py` 改 **4 处**，
+若工具需要一个新的大类（如「演示」），需在 `app/registry.py` 改 **4 处**，
 且 **key 一律用英文**，中文只出现在显示名里：
 
 ```python
 # 1. 分类常量
-CATEGORY_FUN = "fun"              # 娱乐
+CATEGORY_DEMO = "demo"            # 演示分类
 
 # 2. 侧边栏入口
-HUB_ENTER = "enter"
-HUBS = (..., (HUB_ENTER, "娱乐"))  # 显示名用中文
+HUB_DEMO = "demo"
+HUBS = (..., (HUB_DEMO, "演示"))  # 显示名用中文
 
 # 3. 分类→入口映射
-HUB_OF_CATEGORY = {..., CATEGORY_FUN: HUB_ENTER}
+HUB_OF_CATEGORY = {..., CATEGORY_DEMO: HUB_DEMO}
 
 # 4. 分类显示名
-CATEGORIES = (..., (CATEGORY_FUN, "娱乐"))
+CATEGORIES = (..., (CATEGORY_DEMO, "演示"))
 ```
 
 > ⚠️ 新增 hub 后，**必须同步改 `app/main_window.py`** 里的 `hub_icons` 和
@@ -231,12 +231,12 @@ CATEGORIES = (..., (CATEGORY_FUN, "娱乐"))
 ### CLI 子命令（`cli.py`）
 
 ```python
-@_register("gens_wallpaper")
-def _cmd_gens_wallpaper(parser: argparse.ArgumentParser):
-    from lib import gensh_wallpapper
+@_register("demo_tool")
+def _cmd_demo_tool(parser: argparse.ArgumentParser):
+    from lib import demo_api
 
     def run(args, store):
-        return {"url": gensh_wallpapper.get_wallpaper_url()}
+        return {"url": demo_api.get_url()}
 
     return run, None
 ```
@@ -253,15 +253,15 @@ MCP 能力不再用 `@mcp.tool()` 单独注册，而是在 `mcp/cfergo_mcp/ops/`
 from ..contract import Group, flt, make_op
 
 OPS = [
-    make_op(gensh_wallpapper.get_wallpaper_url,
-            "获取原神随机壁纸直链（需联网）。",
+    make_op(demo_api.get_url,
+            "获取演示接口直链（需联网）。",
             [flt("timeout", default=10.0, desc="超时秒数")],
             returns="str：图片直链", risk="network"),
 ]
 GROUP = Group(name="cn_misc", title="...", summary="...", ops=OPS)
 ```
 
-宿主调用形态统一为 `cn_misc(op="get_wallpaper_url", params={"timeout": 10})`。
+宿主调用形态统一为 `cn_misc(op="get_url", params={"timeout": 10})`。
 改完运行 `python mcp/server.py --selftest` 核对契约与 lib 签名一致；
 根目录 `mcp_server.py` 只是转发入口，不要再往里加工具。
 
@@ -276,10 +276,10 @@ GROUP = Group(name="cn_misc", title="...", summary="...", ops=OPS)
 python -c "import app.registry as r; print([t.id for t in r.REGISTRY])"
 
 # 2. 页面模块能正常导入（页面型）
-python -c "from plugins.gensh_wallpaper import GenshWallpaperPage"
+python -c "from plugins.demo_tool import DemoToolPage"
 
 # 3. 全部改动文件语法编译通过
-python -m py_compile plugins/gensh_wallpaper.py
+python -m py_compile plugins/demo_tool.py
 
 # 4. 启动 GUI 手动确认
 python main.py

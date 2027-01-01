@@ -12,10 +12,8 @@
     number_base_codec   2~16 进制互转纯函数
     string_codec        字符串编码工具纯函数（URL / ASCII / JWT / 大小写 / 字数统计）
     jwt_codec           JWT 纯逻辑（解析 / 校验 / 创建，HS·RS·ES·none 全算法）
-    translate_codec     中英互译纯函数（OpenAI 兼容 /chat/completions）
     llm_codec           大模型接口纯逻辑（OpenAI 兼容 models / chat / embeddings）
     pomodoro            番茄时钟纯逻辑（专注 / 休息阶段状态机）
-    key_simulator       键盘输入模拟模块（把英文字母快速连续注入焦点窗口）
     md5_crash           MD5 爆破模块（排列枚举 + 多进程 / 多线程，含参数校验与主控）
     watermark           图片水印模块（可见水印添加 + LSB 隐写嵌入 / 提取）
     image_codec         图片编解码模块（图片文件 -> Base64 文本）
@@ -49,7 +47,6 @@ from . import (
     image_codec,
     jwt_codec,
     jsfinder,
-    key_simulator,
     lan_share,
     leak_scan,
     llm_codec,
@@ -65,13 +62,11 @@ from . import (
     rsa_attack,
     ssti_finder,
     string_codec,
-    translate_codec,
     watermark,
     web_fuzz,
     wechat_check,
     zip_cracker,
     fingerprint,
-    gensh_wallpapper,
 )
 
 __all__ = [
@@ -86,9 +81,7 @@ __all__ = [
     "string_codec",
     "esolang",
     "hash_ext",
-    "translate_codec",
     "llm_codec",
-    "key_simulator",
     "md5_crash",
     "pomodoro",
     "watermark",
@@ -109,5 +102,4 @@ __all__ = [
     "web_fuzz",
     "rsa_attack",
     "fingerprint",
-    "gensh_wallpapper"
 ]

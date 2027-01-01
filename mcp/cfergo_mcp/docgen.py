@@ -358,8 +358,6 @@ def render_contract(groups: Iterable[Group]) -> str:
         "",
         "| 模块 | 未暴露内容 | 原因 |",
         "| --- | --- | --- |",
-        "| `lib.key_simulator` | 全部 | 向当前焦点窗口注入键盘事件，属于桌面交互，"
-        "远程调用无意义且有风险 |",
         "| `lib.lan_share` | `ShareServer` / `ShareState` / `ShareRequestHandler` | "
         "需要在本进程托管 HTTP 服务与文件目录，属于 GUI 生命周期；"
         "客户端能力（channels/join/files/upload/download/leave）已暴露 |",
