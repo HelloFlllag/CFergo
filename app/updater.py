@@ -28,7 +28,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 #: 版本清单默认地址（GitHub 仓库根目录，主分支）
-DEFAULT_MANIFEST_URL = ""
+DEFAULT_MANIFEST_URL = (
+    "https://raw.githubusercontent.com/HelloFlllag/CFergo/main/version.json"
+)
 #: 环境变量覆盖（便于 CI / 便携版指定更新源）
 MANIFEST_ENV = "CFERGO_UPDATE_MANIFEST_URL"
 #: 配置键（SettingsStore 根键，GUI「关于 → 版本更新」写入）

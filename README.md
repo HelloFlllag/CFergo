@@ -1,5 +1,7 @@
 # CFergo
 
+> 代码仓库：[https://github.com/HelloFlllag/CFergo](https://github.com/HelloFlllag/CFergo)
+
 Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到的编解码、哈希、国密、进制转换、
 字符串处理、古典密码、JWT、图片隐写、压缩包分析、Web 信息收集、局域网传输等
 **69 个工具**（含快捷访问、待办、MCP 服务等辅助入口）收进一个桌面程序，开箱即用、
@@ -709,8 +711,10 @@ CI 配置见 `.github/workflows/ci.yml`，在 Ubuntu / Windows 的 Python 3.12 �
 ### 更新源配置
 
 自动更新使用 `version.json` 清单（模板见 `version.json.example`）。
-可在「关于 → 版本更新」中填写清单地址，或通过环境变量
-`CFERGO_UPDATE_MANIFEST_URL` 指定；留空时不会发起网络请求，并会给出明确提示。
+默认指向仓库 `main` 分支的 `version.json`
+（`https://raw.githubusercontent.com/HelloFlllag/CFergo/main/version.json`）。
+可在「关于 → 版本更新」中修改清单地址，或通过环境变量
+`CFERGO_UPDATE_MANIFEST_URL` 指定。
 
 ### 第三方插件与许可
 
@@ -737,10 +741,10 @@ CI 配置见 `.github/workflows/ci.yml`，在 Ubuntu / Windows 的 Python 3.12 �
 
 欢迎参与本项目！无论是报告问题、提出建议还是提交代码，你的参与都很有价值。
 
-- **报告 Bug / 提出建议**：请前往仓库的 Issues 页面，选择对应的模板
+- **报告 Bug / 提出建议**：请前往仓库的 [Issues](https://github.com/HelloFlllag/CFergo/issues) 页面，选择对应的模板
   （Bug 报告 / 功能请求 / 提问 / 安全漏洞），填写清楚问题描述、复现步骤、
   版本号与系统环境，方便快速定位与处理。
-- **提交代码**：请先 Fork 仓库，在独立分支上开发，并遵循根目录的
+- **提交代码**：请先 [Fork 仓库](https://github.com/HelloFlllag/CFergo)，在独立分支上开发，并遵循根目录的
   `.github/pull_request_template.md` 说明（包含变更类型、关联 Issue、测试情况等）；
   提交前请运行 `python -m pytest`、`python -m ruff check ...` 与
   `python mcp/server.py --selftest` 确认无回归。

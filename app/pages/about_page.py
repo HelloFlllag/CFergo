@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 #: 开源仓库地址（关于页展示与复制用）
-REPO_URL = ""
+REPO_URL = "https://github.com/HelloFlllag/CFergo"
 #: 开源协议展示名（LICENSE 文件即 Apache-2.0 全文）
 LICENSE_NAME = "Apache License 2.0"
 #: 整合使用的开源项目（名称 -> (项目地址, 用途说明)）
@@ -230,7 +230,7 @@ class AboutPage(QWidget):
 
         self._update_url_edit = QLineEdit()
         self._update_url_edit.setPlaceholderText(
-            "https://example.com/version.json")
+            "https://raw.githubusercontent.com/HelloFlllag/CFergo/main/version.json")
         self._update_url_edit.setText(
             updater.manifest_url_from_store(self.store))
         layout.addWidget(self._update_url_edit)

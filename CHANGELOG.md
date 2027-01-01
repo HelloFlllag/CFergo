@@ -4,6 +4,8 @@
 
 ## 项目更名（CFergo）
 
+- 代码仓库指向 `https://github.com/HelloFlllag/CFergo`；关于页仓库入口、
+  README 链接与默认更新清单地址（`main` 分支 `version.json`）同步更新。
 - 项目由 `28zenro` 更名为 **CFergo**：应用名、窗口标题/界面文案、可执行文件名
   （`CFergo.exe` / `CFergoMcp.exe`）、PyInstaller spec、MCP 包名
   （`cfergo_mcp`）、资源 URI（`cfergo://`）与 MCP 服务器名称同步更新。

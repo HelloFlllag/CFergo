@@ -33,12 +33,19 @@ def test_manifest_url_precedence(monkeypatch):
     monkeypatch.delenv(updater.MANIFEST_ENV, raising=False)
     assert updater.manifest_url_from_store(_FakeStore("https://store/v.json")) \
         == "https://store/v.json"
+    monkeypatch.setattr(updater, "DEFAULT_MANIFEST_URL", "")
     assert updater.manifest_url_from_store(_FakeStore("")) == ""
 
     monkeypatch.setenv(updater.MANIFEST_ENV, "https://env/v.json")
     assert updater.manifest_url_from_store(_FakeStore("")) == "https://env/v.json"
     assert updater.manifest_url_from_store(_FakeStore("https://store/v.json")) \
         == "https://store/v.json"
+
+
+def test_default_manifest_points_to_cfergo_repo():
+    assert updater.DEFAULT_MANIFEST_URL == (
+        "https://raw.githubusercontent.com/HelloFlllag/CFergo/main/version.json"
+    )
 
 
 def test_check_without_manifest_returns_error(monkeypatch):
