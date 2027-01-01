@@ -1,4 +1,4 @@
-.sm-body { background: var(--bg-grouped); }
+.sm-body { background-color: transparent; }
 .nav a.active { color: var(--accent-text); background: var(--fill-2); font-weight: 600; }
 
 .sm-head { padding: clamp(40px, 6vw, 72px) 0 24px; max-width: 760px; }

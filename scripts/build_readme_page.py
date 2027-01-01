@@ -82,8 +82,8 @@ PAGE = """<!doctype html>
 <link rel="icon" href="../assets/favicon.ico?v=20270101d" sizes="any">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
-<link rel="stylesheet" href="../styles.css?v=20270101b">
-<link rel="stylesheet" href="readme.css?v=20270101c">
+<link rel="stylesheet" href="../styles.css?v=20270101e">
+<link rel="stylesheet" href="readme.css?v=20270101e">
 </head>
 <body class="docs-body">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -119,7 +119,7 @@ CSS = """:root {
   --docs-side-w: clamp(220px, 17vw, 300px);
 }
 
-.docs-body { background: var(--bg-grouped); }
+.docs-body { background-color: transparent; }
 
 .docs-comments {
   width: 100%;

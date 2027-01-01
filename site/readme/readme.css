@@ -2,7 +2,7 @@
   --docs-side-w: clamp(220px, 17vw, 300px);
 }
 
-.docs-body { background: var(--bg-grouped); }
+.docs-body { background-color: transparent; }
 
 .docs-comments {
   width: 100%;

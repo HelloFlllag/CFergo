@@ -22,6 +22,7 @@
 
 ### 变更
 
+- 站点新增固定背景壁纸：将「丁达尔光-侧颜」原图（3840×2160）缩放为 1600×900 后做高斯模糊（radius 14）、对比度降至 0.72、亮度降至 0.55，压缩为 `site/assets/bg.jpg`（约 13 KB）并生成 900px 移动端版本 `bg-sm.jpg`；`body` 使用 `background-attachment: fixed` 使文字滚动时背景不动，浅色 / 深色主题变量改为半透明，卡片与页头启用毛玻璃效果；各页面专属 body 背景改为仅设置 `background-color: transparent` 以免覆盖壁纸。
 - 站点图标改为 SVG：用豆包 AI MediaKit 抠出原图标主体（去除背景，`site/assets/icon-cutout.png`），再用 VTracer 矢量化生成 `site/assets/icon.svg`（viewBox 0 0 256 256），并生成多尺寸 PNG / `favicon.ico` / `apple-touch-icon.png` 作为回退；四个页面 head 接入 `<link rel="icon" type="image/svg+xml">`，品牌图与首页 Hero 图标改用 SVG。
 - 项目主页（bots.lvlv.asia）参考 LinuxMirrors 重构视觉与信息架构：首页改为居中 Hero（logo + 一行 Docker 启动命令卡片 + 主 CTA + 65 / 17 / 291 数据概览），新增「工具箱」特性列表与「65 个工具，六大入口」能力矩阵表（含合计行与 CTA）；顶部新增主题切换按钮（跟随系统 / 浅色 / 深色，localStorage 持久化，首屏 `assets/theme.js` 防闪烁）与 GitHub 图标入口，页脚补充版权与部署信息；所有本地 CSS/JS 引用追加版本号以避免浏览器启发式缓存旧资源。
 - 项目主页接入 Twikoo 评论系统：服务器部署 `imaegoo/twikoo:latest` 容器（`twikoo`，加入 nginx 网络，数据卷 `/opt/twikoo/data`），nginx 将 `/twikoo` 同源反代到容器并放宽 CSP（`img-src https:`、`style-src 'unsafe-inline'`、`connect-src 'self'`）；首页 / 详细文档 / 时间线 / 站点地图页面底部统一增加评论区，前端使用自托管 `assets/twikoo.min.js`（2.0.24）与 `assets/comments.js`（envId 为 `https://bots.lvlv.asia/twikoo`）。

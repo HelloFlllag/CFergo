@@ -77,8 +77,8 @@ PAGE = """<!doctype html>
 <link rel="icon" href="../assets/favicon.ico?v=20270101d" sizes="any">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
-<link rel="stylesheet" href="../styles.css?v=20270101b">
-<link rel="stylesheet" href="timeline.css?v=20270101b">
+<link rel="stylesheet" href="../styles.css?v=20270101e">
+<link rel="stylesheet" href="timeline.css?v=20270101e">
 </head>
 <body class="tl-body">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -108,7 +108,7 @@ PAGE = """<!doctype html>
 </html>
 """
 
-CSS = """.tl-body { background: var(--bg-grouped); }
+CSS = """.tl-body { background-color: transparent; }
 .nav a.active { color: var(--accent-text); background: var(--fill-2); font-weight: 600; }
 
 .tl-head { padding: clamp(40px, 6vw, 72px) 0 28px; max-width: 760px; }
