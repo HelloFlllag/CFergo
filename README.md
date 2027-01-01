@@ -656,6 +656,21 @@ pip install PySide6 PySide6-Fluent-Widgets Pillow requests beautifulsoup4 crypto
 python main.py
 ```
 
+### Docker 部署（MCP + Web 管理后台）
+
+仓库提供容器镜像，默认同时启动 MCP HTTP 服务（`8000`）和 Web 管理后台（`8080`）：
+
+```bash
+docker compose up -d --build
+docker logs cfergo-mcp   # 首次启动日志中包含 Web 管理后台初始密码与 MCP 初始密钥
+```
+
+- MCP 接口：`http://<主机>:8000/mcp`（streamable-http，Bearer 鉴权）
+- Web 后台：`http://<主机>:8080/`（用户名 `admin`，密码见容器日志）
+- 后台可管理 API 密钥、按工具组启停 MCP 接口，并在登录后修改密码；
+  配置持久化在容器 `/data` 卷。
+- 详细说明、构建参数与安全注意事项见 [docker/README.md](docker/README.md)。
+
 ### 命令行调度入口（CLI）
 
 除桌面 GUI 外，还提供 `cli.py` 命令行入口，可把 Web 类工具以命令行方式拉起来跑、

@@ -1,0 +1,12 @@
+# CFergo MCP 容器镜像依赖（不含桌面 GUI / PySide6）
+# MCP SDK（FastMCP + Starlette + uvicorn）
+mcp>=1.27,<2
+# Web 工具 / 编解码 / 图片 / 指纹 / JWT
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+mmh3>=4.0.0
+Pillow>=10.0.0
+PyYAML>=6.0.0
+cryptography>=42.0
+# 管理后台 ASGI 服务器（mcp 依赖里通常已带，显式声明保证可用）
+uvicorn>=0.30

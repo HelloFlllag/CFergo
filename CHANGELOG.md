@@ -2,6 +2,36 @@
 
 本项目遵循语义化版本号（主版本.次版本.补丁版本）。
 
+## v1.1.0 — 2027-01-01 Docker 容器与 Web 管理后台
+
+### 新增
+
+- 新增 Docker 镜像与 `docker-compose.yml`：容器默认启动 MCP
+  streamable-http 服务（`0.0.0.0:8000`，Bearer 鉴权）和 Web 管理后台
+  （`0.0.0.0:8080`）。
+- 新增 Web 管理后台：管理员密码登录、服务端会话（HttpOnly +
+  SameSite=Lax）、连续失败锁定；支持查看 / 生成 / 自定义 / 删除 MCP
+  API 密钥池、按工具组启用或禁用 MCP 接口、登录后修改密码。
+- 首次启动生成随机管理员密码并输出到容器日志；密码仅保存
+  PBKDF2-SHA256 摘要与随机盐；支持通过 `CFERGO_UI_PASSWORD` 重置；
+  配置持久化到容器 `/data`（`/data/CFergo/config.json`）。
+- 保存密钥或工具组后自动重启 MCP 子进程使配置生效；新增 `/healthz`
+  健康检查与 `/api/status` 状态接口。
+- 新增 `docker/Dockerfile`、`docker/requirements.txt`、`docker/webui/`、
+  `docker/README.md` 与 `.dockerignore`。
+
+### 修复
+
+- MCP 健康信息中的 `tool_count` / `op_count` 改为反映实际注册的工具组，
+  而非完整工具清单。
+- Web 后台来源校验兼容反向代理改写 Host、`Origin: null` 与
+  `Sec-Fetch-Site`，避免同源登录被误报为跨站请求；明确跨站请求仍拒绝。
+
+### 变更
+
+- 版本号升至 1.1.0，同步更新应用版本资源、Windows 应用清单与 MCP 契约文档。
+- README 增加 Docker 部署说明入口。
+
 ## 项目更名（CFergo）
 
 - 优化 Agent 面向接口与 MCP 管理：工具组增加 MCP 工具注解与 meta；

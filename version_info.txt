@@ -8,8 +8,8 @@
 
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 0, 1, 0),
-    prodvers=(1, 0, 1, 0),
+    filevers=(1, 1, 0, 0),
+    prodvers=(1, 1, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -24,12 +24,12 @@ VSVersionInfo(
         u'080404B0',
         [StringStruct(u'CompanyName', u'CFergo'),
         StringStruct(u'FileDescription', u'CFergo - \u7f51\u7edc\u5b89\u5168\u5de5\u5177\u7bb1'),
-        StringStruct(u'FileVersion', u'1.0.1.0'),
+        StringStruct(u'FileVersion', u'1.1.0.0'),
         StringStruct(u'InternalName', u'CFergo'),
         StringStruct(u'LegalCopyright', u'Copyright (C) 2026 CFergo'),
         StringStruct(u'OriginalFilename', u'CFergo.exe'),
         StringStruct(u'ProductName', u'CFergo'),
-        StringStruct(u'ProductVersion', u'1.0.1.0')])
+        StringStruct(u'ProductVersion', u'1.1.0.0')])
       ]),
     VarFileInfo([VarStruct(u'Translation', [2052, 1200])])
   ]

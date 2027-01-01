@@ -62,6 +62,14 @@ def _instructions() -> str:
 
 INSTRUCTIONS = _instructions()
 
+#: 最近一次 build_app 实际注册的工具组 / op 数量（供健康检查准确展示）。
+_REGISTERED_STATE: dict[str, Any] = {"groups": [], "ops": 0}
+
+
+def registered_state() -> dict[str, Any]:
+    """返回实际注册到 FastMCP 的工具组名单与 op 总数（副本）。"""
+    return {"groups": list(_REGISTERED_STATE["groups"]), "ops": int(_REGISTERED_STATE["ops"])}
+
 
 def _make_tool(group: Group):
     """生成一个工具函数：签名固定为 (op, params, ctx)，返回统一信封。
@@ -148,6 +156,7 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
     disabled = {name for name in raw_disabled if isinstance(name, str)}
     skipped: list[str] = []
     registered_ops = 0
+    registered_groups: list[str] = []
     for group in GROUPS:
         if group.name in disabled and group.name not in ALWAYS_ON_GROUPS:
             skipped.append(group.name)
@@ -164,6 +173,9 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
             structured_output=False,
         )
         registered_ops += len(group.ops)
+        registered_groups.append(group.name)
+    _REGISTERED_STATE["groups"] = registered_groups
+    _REGISTERED_STATE["ops"] = registered_ops
     _register_resources(app)
     if track_sessions:
         from .auth import BearerAuthMiddleware

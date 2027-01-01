@@ -29,13 +29,24 @@ def health_payload(*, transport: str = "stdio") -> dict[str, Any]:
     except Exception:  # noqa: BLE001
         pass
 
+    tool_count = len(GROUPS)
+    op_count = total_ops()
+    try:
+        from .app import registered_state
+        state = registered_state()
+        if state["groups"]:
+            tool_count = len(state["groups"])
+            op_count = state["ops"]
+    except Exception:  # noqa: BLE001  （stdio 或未 build 时回退到完整清单）
+        pass
+
     return {
         "ok": True,
         "service": "CFergo-mcp",
         "version": __version__,
         "transport": transport,
-        "tool_count": len(GROUPS),
-        "op_count": total_ops(),
+        "tool_count": tool_count,
+        "op_count": op_count,
         "auth_required": auth_required,
         "sessions": sessions,
         "import_errors": dict(IMPORT_ERRORS),

@@ -247,6 +247,16 @@ DEFAULTS: dict = {
         "todos": [],
         "groups": [],
     },
+    # 容器版 Web 管理后台（docker/webui/server.py）：管理员密码只保存
+    # PBKDF2-SHA256 摘要与盐，不保存明文；为空时由启动器生成随机初始密码。
+    "webui": {
+        "password": {
+            "hash": "",
+            "salt": "",
+            "iterations": 0,
+            "updated_at": 0,
+        },
+    },
 }
 
 

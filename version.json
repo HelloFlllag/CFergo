@@ -1,13 +1,13 @@
 {
-  "latest": "1.0.1",
+  "latest": "1.1.0",
   "min_supported": "1.0.0",
   "assets": {
     "full": {
-      "url": "https://github.com/HelloFlllag/CFergo/releases/download/v1.0.1/CFergo-1.0.1-win-x64.zip",
-      "sha256": "b73b8323301d0f3e80fa13ea7f027959671be2720659d8d967bf440ea7e8b235",
-      "size": 156080880
+      "url": "https://github.com/HelloFlllag/CFergo/releases/download/v1.1.0/CFergo-1.1.0-win-x64.zip",
+      "sha256": "bdb30ffeca2a6d9a3e536deb7e9af28a772b81d52b4b35fa635da57ff39e0f04",
+      "size": 165713551
     }
   },
-  "notes": "CFergo v1.0.1 Windows x64 文件夹版（精简版，不含第三方插件）",
-  "published_at": "2027-01-01T15:55:00Z"
+  "notes": "CFergo v1.1.0 Windows x64 文件夹版（精简版，不含第三方插件）：新增 Docker 容器镜像与 Web 管理后台",
+  "published_at": "2027-01-01T08:56:00Z"
 }
