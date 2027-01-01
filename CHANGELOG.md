@@ -22,6 +22,7 @@
 
 ### 变更
 
+- 项目主页接入 Twikoo 评论系统：服务器部署 `imaegoo/twikoo:latest` 容器（`twikoo`，加入 nginx 网络，数据卷 `/opt/twikoo/data`），nginx 将 `/twikoo` 同源反代到容器并放宽 CSP（`img-src https:`、`style-src 'unsafe-inline'`、`connect-src 'self'`）；首页 / 详细文档 / 时间线 / 站点地图页面底部统一增加评论区，前端使用自托管 `assets/twikoo.min.js`（2.0.24）与 `assets/comments.js`（envId 为 `https://bots.lvlv.asia/twikoo`）。
 - 项目主页新增「时间线」页（`/timeline/`，由 `scripts/build_timeline_page.py` 从 CHANGELOG.md 生成，版本卡片 + 垂直时间轴）与「站点地图」页（`/sitemap/`），首页 / 详细文档 / 时间线导航与页脚互通；`sitemap.xml` 增加 `/readme/`、`/timeline/`、`/sitemap/` 条目，IndexNow 默认提交列表同步扩展并完成提交。
 - 项目主页（bots.lvlv.asia）新增「详细文档」页（`/readme/`）：由 `scripts/build_readme_page.py` 从 README.md 生成静态页（左侧文档目录 + 正文渲染），首页导航与页脚加入口、sitemap 增加条目，并补齐站点缺失的 4 张截图资源。
 - 重构 README.md：参照 CipherForge 文档结构，改为「功能概览（入口表 + 截图）→ 工具清单（65 个工具按入口/分类统计）→ 密码学 / Web 安全 / Misc 工具明细 → 工具风险分级 → 环境要求 → 安装与运行（GUI / 打包 / Docker / CLI / 配置与数据存储）→ 目录结构 → MCP 服务与 Web 管理后台 → 密钥与配置说明 → 已知限制与安全说明 → 开发测试 → 开源协议 → 贡献」，补齐实际注册的 65 个工具与 17 个 MCP 工具组（291 op）信息。
