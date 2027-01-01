@@ -440,3 +440,20 @@ body.lightbox-open { overflow: hidden; }
   cursor: pointer;
 }
 .lightbox-close:hover { background: rgba(255, 255, 255, 0.15); }
+
+
+/* ---------- Live2D 看板娘（右下角固定，不随滚动） ---------- */
+#live2d-widget {
+  position: fixed !important;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+#live2d-widget canvas { pointer-events: auto; }
+@media (max-width: 720px) {
+  #live2d-widget { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #live2d-widget { display: none !important; }
+}

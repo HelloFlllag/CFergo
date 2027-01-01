@@ -77,7 +77,7 @@ PAGE = """<!doctype html>
 <link rel="icon" href="../assets/favicon.ico?v=20270101d" sizes="any">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
-<link rel="stylesheet" href="../styles.css?v=20270101f">
+<link rel="stylesheet" href="../styles.css?v=20270101g">
 <link rel="stylesheet" href="timeline.css?v=20270101e">
 </head>
 <body class="tl-body">
@@ -105,6 +105,7 @@ PAGE = """<!doctype html>
 <script src="../assets/twikoo.min.js"></script>
 <script src="../assets/comments.js"></script>
 <script src="../assets/lightbox.js?v=20270101f"></script>
+<script src="../assets/live2d-init.js?v=20270101g"></script>
 </body>
 </html>
 """

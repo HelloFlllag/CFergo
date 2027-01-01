@@ -22,6 +22,7 @@
 
 ### 变更
 
+- 站点新增 Live2D 看板娘（koharu 模型）：因 CSP `script-src 'self'` 限制，未直接引用 jsDelivr/unpkg，而是自托管 `live2d-widget@3.1.4`（`site/assets/live2d/L2Dwidget.min.js`，publicPath 补丁指向 `/assets/live2d/`，以及 `L2Dwidget.0.min.js`）与 `live2d-widget-model-koharu@1.0.5` 全套模型资源（`site/assets/live2d/koharu/`）；新增 `site/assets/live2d-init.js` 延迟加载并初始化（绝对路径 jsonPath、固定右下角、移动端与 `prefers-reduced-motion` 时隐藏），四个页面及构建脚本同步引入。
 - 站点图片支持点击放大：新增 `site/assets/lightbox.js`，首页截图与详细文档内图片可点击 / 回车打开全屏预览（点击图片切换 1.8 倍缩放，Esc 或点击遮罩关闭，关闭后焦点回到原图），样式追加到 `styles.css`；四个页面与构建脚本同步引入脚本。
 - 站点新增固定背景壁纸：将「丁达尔光-侧颜」原图（3840×2160）缩放为 1600×900 后做高斯模糊（radius 14）、对比度降至 0.72、亮度降至 0.55，压缩为 `site/assets/bg.jpg`（约 13 KB）并生成 900px 移动端版本 `bg-sm.jpg`；`body` 使用 `background-attachment: fixed` 使文字滚动时背景不动，浅色 / 深色主题变量改为半透明，卡片与页头启用毛玻璃效果；各页面专属 body 背景改为仅设置 `background-color: transparent` 以免覆盖壁纸。
 - 站点图标改为 SVG：用豆包 AI MediaKit 抠出原图标主体（去除背景，`site/assets/icon-cutout.png`），再用 VTracer 矢量化生成 `site/assets/icon.svg`（viewBox 0 0 256 256），并生成多尺寸 PNG / `favicon.ico` / `apple-touch-icon.png` 作为回退；四个页面 head 接入 `<link rel="icon" type="image/svg+xml">`，品牌图与首页 Hero 图标改用 SVG。
