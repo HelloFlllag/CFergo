@@ -15,8 +15,18 @@ _MCP_DIR = Path(__file__).resolve().parent.parent
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 
-from 28zenro_mcp.contract import RISKS, TYPES, audit  # noqa: E402
-from 28zenro_mcp.ops import GROUPS, IMPORT_ERRORS, total_ops  # noqa: E402
+# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+import importlib
+_contract = importlib.import_module("28zenro_mcp.contract")
+_ops = importlib.import_module("28zenro_mcp.ops")
+RISKS = _contract.RISKS
+TYPES = _contract.TYPES
+audit = _contract.audit
+validate = _contract.validate
+ToolError = importlib.import_module("28zenro_mcp.envelope").ToolError
+GROUPS = _ops.GROUPS
+IMPORT_ERRORS = _ops.IMPORT_ERRORS
+total_ops = _ops.total_ops
 
 
 class TestGroupShape(unittest.TestCase):
@@ -76,6 +86,37 @@ class TestSchema(unittest.TestCase):
             self.assertIn(group.name, description)
             for spec in group.ops:
                 self.assertIn(spec.name, description)
+
+
+class TestDependencyAndExamples(unittest.TestCase):
+    def test_sdk_major_is_pinned(self) -> None:
+        """代码用 1.x 的 FastMCP API；装到 2.x 会在导入期直接崩。"""
+        text = (_MCP_DIR / "requirements.txt").read_text(encoding="utf-8")
+        line = next(l for l in text.splitlines()
+                    if l.strip().startswith("mcp") and ">=" in l)
+        self.assertIn("<2", line, f"MCP SDK 未锁定 1.x：{line}")
+
+    def test_documented_examples_are_valid(self) -> None:
+        """契约里的 example 必须能过参数校验，否则 Agent 照抄就会被拒。"""
+        for group in GROUPS:
+            for spec in group.ops:
+                if spec.example is None:
+                    continue
+                with self.subTest(op=f"{group.name}/{spec.name}"):
+                    validate(spec, spec.example)
+
+    def test_sqlmap_technique_allows_composite(self) -> None:
+        """文档写 BEU 可组合，契约就不能用单选 choices 把它拒掉。"""
+        group = next(g for g in GROUPS if g.name == "cn_sqlmap")
+        spec = group.op("scan")
+        assert spec is not None
+        param = next(p for p in spec.params if p.name == "technique")
+        self.assertEqual(param.coerce("BEU"), "BEU")
+        self.assertEqual(param.coerce("beu"), "beu")
+        sqlmap = importlib.import_module("28zenro_mcp.pluginkit.sqlmap")
+        self.assertEqual(sqlmap._normalize_technique("beu"), "BEU")
+        with self.assertRaises(ToolError):
+            sqlmap._normalize_technique("BEUX")
 
 
 if __name__ == "__main__":

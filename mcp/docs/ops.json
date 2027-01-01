@@ -72,9 +72,9 @@
     {
       "tool": "cn_help",
       "title": "元工具：发现 / 契约 / 自检",
-      "summary": "工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）。",
+      "summary": "工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）。",
       "guide": "任何不确定 op 名或参数时，先调 cn_help(op=\"list\")，再 cn_help(op=\"help\")。",
-      "op_count": 5,
+      "op_count": 6,
       "risks": [
         "safe"
       ],
@@ -141,15 +141,23 @@
           "risk": "safe",
           "params": [],
           "returns": "dict：{server, conventions, tools: [...]}"
+        },
+        {
+          "name": "sessions",
+          "summary": "查询当前活跃连接（HTTP 模式）：返回连接数、session_id、来源 IP、User-Agent、创建/最近活跃时间。stdio 模式返回空列表。",
+          "module": "cn_help",
+          "risk": "safe",
+          "params": [],
+          "returns": "dict：{transport, count, sessions: [...]}"
         }
       ]
     },
     {
       "tool": "cn_codec",
       "title": "编解码 / 进制 / 深奥语言",
-      "summary": "文本与编码互转：Base16/32/64/58/62/85/91/92、UUencode、XXencode、凯撒与猪圈、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、ASCII 码点、编码转换、Brainfuck / Ook! / jother / JSFuck。",
+      "summary": "文本与编码互转：Base16/32/64/58/62/85/91/92、UUencode、XXencode、凯撒、猪圈与摩斯、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、ASCII 码点、编码转换、Brainfuck / Ook! / jother / JSFuck。",
       "guide": "全部为纯计算 op，无副作用。解码类 op 输入非法时返回 ok=false，错误码为 lib_error，message 里带原因。",
-      "op_count": 67,
+      "op_count": 69,
       "risks": [
         "safe"
       ],
@@ -593,6 +601,70 @@
             }
           ],
           "returns": "str：明文"
+        },
+        {
+          "name": "morse_encrypt",
+          "summary": "摩斯电码编码：明文 -> ``.`` / ``-`` 电码；字母用 letter_sep 分隔，单词用 word_sep 分隔。",
+          "module": "lib.morse_codec",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "data",
+              "type": "str",
+              "required": true,
+              "description": "明文"
+            },
+            {
+              "name": "word_sep",
+              "type": "str",
+              "required": false,
+              "description": "单词分隔符（默认 /）",
+              "default": "/"
+            },
+            {
+              "name": "letter_sep",
+              "type": "str",
+              "required": false,
+              "description": "字母分隔符（默认一个空格）",
+              "default": " "
+            }
+          ],
+          "returns": "str：摩斯电码",
+          "example": {
+            "data": "SOS"
+          }
+        },
+        {
+          "name": "morse_decrypt",
+          "summary": "摩斯电码解码：电码 -> 大写明文；默认按空格分字母、/ 或 | 分单词。",
+          "module": "lib.morse_codec",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "data",
+              "type": "str",
+              "required": true,
+              "description": "摩斯电码，如 ``... --- ...``"
+            },
+            {
+              "name": "word_sep",
+              "type": "str",
+              "required": false,
+              "description": "单词分隔符（默认 /）",
+              "default": "/"
+            },
+            {
+              "name": "letter_sep",
+              "type": "str",
+              "required": false,
+              "description": "字母分隔符（默认一个空格）",
+              "default": " "
+            }
+          ],
+          "returns": "str：大写明文",
+          "example": {
+            "data": "... --- ..."
+          }
         },
         {
           "name": "rot13_encrypt",
@@ -3084,7 +3156,7 @@
         },
         {
           "name": "verify",
-          "summary": "校验 JWT 签名。",
+          "summary": "校验 JWT 签名（默认拒绝 alg=none，不盲信头部算法）。",
           "module": "lib.jwt_codec",
           "risk": "safe",
           "params": [
@@ -3100,9 +3172,36 @@
               "required": false,
               "description": "HMAC 密钥或 PEM 公钥",
               "default": ""
+            },
+            {
+              "name": "expected_alg",
+              "type": "str",
+              "required": false,
+              "description": "期望算法（可选）；给出时先核对头部，不匹配返回 false",
+              "default": null,
+              "choices": [
+                "HS256",
+                "HS384",
+                "HS512",
+                "RS256",
+                "RS384",
+                "RS512",
+                "ES256",
+                "ES384",
+                "ES512",
+                "none"
+              ]
+            },
+            {
+              "name": "allow_none",
+              "type": "bool",
+              "required": false,
+              "description": "仅 CTF / 教学场景：允许无签名的 alg=none 令牌",
+              "default": false
             }
           ],
-          "returns": "bool：是否通过校验"
+          "returns": "bool：是否通过校验",
+          "notes": "默认拒绝 alg=none；需要 CTF 语义时显式 allow_none=true。"
         },
         {
           "name": "create",
@@ -4659,6 +4758,616 @@
       ]
     },
     {
+      "tool": "cn_requester",
+      "title": "HTTP 请求器：常量 / 循环（Burp 风格）+ 密码学载荷",
+      "summary": "自定义 URL / 方法 / 查询参数 / 请求头 / 请求体的 HTTP 请求发送器（不抓包）。常量模式发一次；循环模式按 Sniper / Battering ram / Pitchfork / Cluster bomb 批量替换载荷位置，载荷可用密码学接口批量生成。",
+      "guide": "载荷位置写 {{payload}}；载荷按字面发送，不会被二次 URL 编码。先 plan 看总量，再用 loop 发送；只对已授权目标使用。crypto_list 可查全部密码学载荷生成器。",
+      "op_count": 9,
+      "risks": [
+        "intrusive",
+        "network",
+        "safe"
+      ],
+      "ops": [
+        {
+          "name": "send",
+          "summary": "常量模式：发一次请求，把 {{payload}} 全部换成 payload 的值。",
+          "module": "lib.http_requester",
+          "risk": "network",
+          "params": [
+            {
+              "name": "url",
+              "type": "str",
+              "required": false,
+              "description": "目标 URL（可含 {{payload}}）",
+              "default": ""
+            },
+            {
+              "name": "method",
+              "type": "str",
+              "required": false,
+              "description": "请求方法，任意字符串（GET/POST/PUT…）",
+              "default": "GET"
+            },
+            {
+              "name": "query",
+              "type": "any",
+              "required": false,
+              "description": "查询参数：``\"a=1&b=2\"`` 字符串或 {\"a\": \"1\"} 对象",
+              "default": null
+            },
+            {
+              "name": "headers",
+              "type": "any",
+              "required": false,
+              "description": "请求头：``\"X-A: 1\\nX-B: 2\"`` 字符串或 {\"X-A\": \"1\"}",
+              "default": null
+            },
+            {
+              "name": "body",
+              "type": "any",
+              "required": false,
+              "description": "请求体：字符串 / 对象 / [{name,value}] 列表",
+              "default": null
+            },
+            {
+              "name": "body_kind",
+              "type": "str",
+              "required": false,
+              "description": "请求体类型",
+              "default": "",
+              "choices": [
+                "none",
+                "form",
+                "json",
+                "text"
+              ]
+            },
+            {
+              "name": "scheme",
+              "type": "str",
+              "required": false,
+              "description": "URL 缺协议头时补的协议",
+              "default": "http",
+              "choices": [
+                "http",
+                "https"
+              ]
+            },
+            {
+              "name": "spec",
+              "type": "dict",
+              "required": false,
+              "description": "或直接给完整请求对象（键同上述 url/method/query/headers/body）",
+              "default": null
+            },
+            {
+              "name": "timeout",
+              "type": "float",
+              "required": false,
+              "description": "单次请求超时（秒）",
+              "default": 15.0,
+              "minimum": 1,
+              "maximum": 300
+            },
+            {
+              "name": "redirects",
+              "type": "bool",
+              "required": false,
+              "description": "是否跟随重定向",
+              "default": false
+            },
+            {
+              "name": "verify",
+              "type": "bool",
+              "required": false,
+              "description": "是否校验证书",
+              "default": false
+            },
+            {
+              "name": "workers",
+              "type": "int",
+              "required": false,
+              "description": "并发数（循环模式）",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 32
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "required": false,
+              "description": "每次请求间隔（秒）",
+              "default": 0.0,
+              "minimum": 0,
+              "maximum": 60
+            },
+            {
+              "name": "payload",
+              "type": "str",
+              "required": false,
+              "description": "常量值，替换请求里所有 {{payload}}",
+              "default": ""
+            }
+          ],
+          "returns": "dict：{mode, total, done, responses: [{index, status, length, url, ...}]}",
+          "example": {
+            "url": "https://example.com/api",
+            "method": "POST",
+            "query": {
+              "token": "{{payload}}"
+            },
+            "body": "data={{payload}}",
+            "body_kind": "form",
+            "payload": "aGVsbG8+"
+          },
+          "notes": "载荷按字面发送，不会被二次 URL 编码。"
+        },
+        {
+          "name": "loop",
+          "summary": "循环模式：按攻击类型批量替换载荷位置后逐个发请求。",
+          "module": "lib.http_requester",
+          "risk": "intrusive",
+          "params": [
+            {
+              "name": "url",
+              "type": "str",
+              "required": false,
+              "description": "目标 URL（可含 {{payload}}）",
+              "default": ""
+            },
+            {
+              "name": "method",
+              "type": "str",
+              "required": false,
+              "description": "请求方法，任意字符串（GET/POST/PUT…）",
+              "default": "GET"
+            },
+            {
+              "name": "query",
+              "type": "any",
+              "required": false,
+              "description": "查询参数：``\"a=1&b=2\"`` 字符串或 {\"a\": \"1\"} 对象",
+              "default": null
+            },
+            {
+              "name": "headers",
+              "type": "any",
+              "required": false,
+              "description": "请求头：``\"X-A: 1\\nX-B: 2\"`` 字符串或 {\"X-A\": \"1\"}",
+              "default": null
+            },
+            {
+              "name": "body",
+              "type": "any",
+              "required": false,
+              "description": "请求体：字符串 / 对象 / [{name,value}] 列表",
+              "default": null
+            },
+            {
+              "name": "body_kind",
+              "type": "str",
+              "required": false,
+              "description": "请求体类型",
+              "default": "",
+              "choices": [
+                "none",
+                "form",
+                "json",
+                "text"
+              ]
+            },
+            {
+              "name": "scheme",
+              "type": "str",
+              "required": false,
+              "description": "URL 缺协议头时补的协议",
+              "default": "http",
+              "choices": [
+                "http",
+                "https"
+              ]
+            },
+            {
+              "name": "spec",
+              "type": "dict",
+              "required": false,
+              "description": "或直接给完整请求对象（键同上述 url/method/query/headers/body）",
+              "default": null
+            },
+            {
+              "name": "timeout",
+              "type": "float",
+              "required": false,
+              "description": "单次请求超时（秒）",
+              "default": 15.0,
+              "minimum": 1,
+              "maximum": 300
+            },
+            {
+              "name": "redirects",
+              "type": "bool",
+              "required": false,
+              "description": "是否跟随重定向",
+              "default": false
+            },
+            {
+              "name": "verify",
+              "type": "bool",
+              "required": false,
+              "description": "是否校验证书",
+              "default": false
+            },
+            {
+              "name": "workers",
+              "type": "int",
+              "required": false,
+              "description": "并发数（循环模式）",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 32
+            },
+            {
+              "name": "delay",
+              "type": "float",
+              "required": false,
+              "description": "每次请求间隔（秒）",
+              "default": 0.0,
+              "minimum": 0,
+              "maximum": 60
+            },
+            {
+              "name": "attack",
+              "type": "str",
+              "required": false,
+              "description": "攻击类型",
+              "default": "sniper",
+              "choices": [
+                "sniper",
+                "batteringram",
+                "pitchfork",
+                "clusterbomb"
+              ]
+            },
+            {
+              "name": "payloads",
+              "type": "str",
+              "required": false,
+              "description": "通用载荷列表（每行一个）",
+              "default": ""
+            },
+            {
+              "name": "per_location",
+              "type": "dict",
+              "required": false,
+              "description": "按位置给载荷：{位置键: '每行一个' 或 [载荷…]}",
+              "default": null
+            },
+            {
+              "name": "crypto",
+              "type": "str",
+              "required": false,
+              "description": "先用该密码学生成器变换 payloads（见 crypto_list）",
+              "default": ""
+            },
+            {
+              "name": "crypto_params",
+              "type": "dict",
+              "required": false,
+              "description": "密码学生成器的参数，如 {\"key\": \"…\"}",
+              "default": null
+            }
+          ],
+          "returns": "dict：{mode, attack, total, done, responses: [{payloads, status, ...}]}",
+          "example": {
+            "url": "https://example.com/api",
+            "method": "POST",
+            "body": "cipher={{payload}}",
+            "body_kind": "form",
+            "attack": "sniper",
+            "payloads": "flag\nadmin",
+            "crypto": "crypto.base64"
+          },
+          "notes": "载荷位置：query / header / body / url；亦可用单位置键（如 query:0:0）精确指定。主动批量请求请只用于已授权目标；建议先用 plan 看总量。"
+        },
+        {
+          "name": "plan",
+          "summary": "只计算不发送：返回载荷位置、总请求数与样例报文 URL。",
+          "module": "lib.http_requester",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "url",
+              "type": "str",
+              "required": false,
+              "description": "目标 URL（可含 {{payload}}）",
+              "default": ""
+            },
+            {
+              "name": "method",
+              "type": "str",
+              "required": false,
+              "description": "请求方法，任意字符串（GET/POST/PUT…）",
+              "default": "GET"
+            },
+            {
+              "name": "query",
+              "type": "any",
+              "required": false,
+              "description": "查询参数：``\"a=1&b=2\"`` 字符串或 {\"a\": \"1\"} 对象",
+              "default": null
+            },
+            {
+              "name": "headers",
+              "type": "any",
+              "required": false,
+              "description": "请求头：``\"X-A: 1\\nX-B: 2\"`` 字符串或 {\"X-A\": \"1\"}",
+              "default": null
+            },
+            {
+              "name": "body",
+              "type": "any",
+              "required": false,
+              "description": "请求体：字符串 / 对象 / [{name,value}] 列表",
+              "default": null
+            },
+            {
+              "name": "body_kind",
+              "type": "str",
+              "required": false,
+              "description": "请求体类型",
+              "default": "",
+              "choices": [
+                "none",
+                "form",
+                "json",
+                "text"
+              ]
+            },
+            {
+              "name": "scheme",
+              "type": "str",
+              "required": false,
+              "description": "URL 缺协议头时补的协议",
+              "default": "http",
+              "choices": [
+                "http",
+                "https"
+              ]
+            },
+            {
+              "name": "spec",
+              "type": "dict",
+              "required": false,
+              "description": "或直接给完整请求对象（键同上述 url/method/query/headers/body）",
+              "default": null
+            },
+            {
+              "name": "mode",
+              "type": "str",
+              "required": false,
+              "description": "模式",
+              "default": "loop",
+              "choices": [
+                "const",
+                "loop"
+              ]
+            },
+            {
+              "name": "attack",
+              "type": "str",
+              "required": false,
+              "description": "攻击类型",
+              "default": "sniper",
+              "choices": [
+                "sniper",
+                "batteringram",
+                "pitchfork",
+                "clusterbomb"
+              ]
+            },
+            {
+              "name": "payloads",
+              "type": "str",
+              "required": false,
+              "description": "通用载荷列表（每行一个）",
+              "default": ""
+            },
+            {
+              "name": "per_location",
+              "type": "dict",
+              "required": false,
+              "description": "按位置给载荷",
+              "default": null
+            },
+            {
+              "name": "crypto",
+              "type": "str",
+              "required": false,
+              "description": "先用该密码学生成器变换 payloads",
+              "default": ""
+            },
+            {
+              "name": "crypto_params",
+              "type": "dict",
+              "required": false,
+              "description": "密码学生成器参数",
+              "default": null
+            }
+          ],
+          "returns": "dict：{slots, total_requests, sample_requests, warning}"
+        },
+        {
+          "name": "compose",
+          "summary": "只组装报文不发送：返回最终 URL / 请求头 / 请求体 / Burp 风格报文。",
+          "module": "lib.http_requester",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "url",
+              "type": "str",
+              "required": false,
+              "description": "目标 URL（可含 {{payload}}）",
+              "default": ""
+            },
+            {
+              "name": "method",
+              "type": "str",
+              "required": false,
+              "description": "请求方法，任意字符串（GET/POST/PUT…）",
+              "default": "GET"
+            },
+            {
+              "name": "query",
+              "type": "any",
+              "required": false,
+              "description": "查询参数：``\"a=1&b=2\"`` 字符串或 {\"a\": \"1\"} 对象",
+              "default": null
+            },
+            {
+              "name": "headers",
+              "type": "any",
+              "required": false,
+              "description": "请求头：``\"X-A: 1\\nX-B: 2\"`` 字符串或 {\"X-A\": \"1\"}",
+              "default": null
+            },
+            {
+              "name": "body",
+              "type": "any",
+              "required": false,
+              "description": "请求体：字符串 / 对象 / [{name,value}] 列表",
+              "default": null
+            },
+            {
+              "name": "body_kind",
+              "type": "str",
+              "required": false,
+              "description": "请求体类型",
+              "default": "",
+              "choices": [
+                "none",
+                "form",
+                "json",
+                "text"
+              ]
+            },
+            {
+              "name": "scheme",
+              "type": "str",
+              "required": false,
+              "description": "URL 缺协议头时补的协议",
+              "default": "http",
+              "choices": [
+                "http",
+                "https"
+              ]
+            },
+            {
+              "name": "spec",
+              "type": "dict",
+              "required": false,
+              "description": "或直接给完整请求对象（键同上述 url/method/query/headers/body）",
+              "default": null
+            },
+            {
+              "name": "values",
+              "type": "list",
+              "required": false,
+              "description": "按载荷位置顺序给出的载荷值列表",
+              "default": null
+            }
+          ],
+          "returns": "dict：{method, url, headers, body, query, request_dump}",
+          "notes": "最适合用来确认「已编码的密文有没有被再编码」。"
+        },
+        {
+          "name": "crypto_list",
+          "summary": "列出全部密码学载荷生成器（可用于 loop 的 crypto 参数）。",
+          "module": "lib.crypto_interface",
+          "risk": "safe",
+          "params": [],
+          "returns": "dict：{count, groups, ops: [...]}"
+        },
+        {
+          "name": "crypto_transform",
+          "summary": "用密码学生成器把多行明文批量变换成载荷。",
+          "module": "lib.crypto_interface",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "data",
+              "type": "str",
+              "required": true,
+              "description": "明文，每行一个"
+            },
+            {
+              "name": "op",
+              "type": "str",
+              "required": true,
+              "description": "生成器 id，如 crypto.base64"
+            },
+            {
+              "name": "params",
+              "type": "dict",
+              "required": false,
+              "description": "生成器参数，如 {\"shift\": 3}",
+              "default": null
+            }
+          ],
+          "returns": "dict：{op, label, count, outputs, text, errors}",
+          "example": {
+            "data": "flag\nhello",
+            "op": "crypto.base64"
+          }
+        },
+        {
+          "name": "url_safe",
+          "summary": "最小 URL 安全化：只编码空格 / 非 ASCII / 保留 % + = 等。",
+          "module": "lib.http_requester",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "text",
+              "type": "str",
+              "required": true,
+              "description": "原文"
+            }
+          ],
+          "returns": "str：安全化后的文本"
+        },
+        {
+          "name": "split_payloads",
+          "summary": "把多行文本切成载荷列表（忽略空行）。",
+          "module": "lib.http_requester",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "text",
+              "type": "str",
+              "required": true,
+              "description": "多行文本"
+            }
+          ],
+          "returns": "list[str]：载荷列表"
+        },
+        {
+          "name": "to_text",
+          "summary": "把 loop / send 的结果渲染成纯文本报告。",
+          "module": "lib.http_requester",
+          "risk": "safe",
+          "params": [
+            {
+              "name": "result",
+              "type": "any",
+              "required": true,
+              "description": "loop / send 的返回 dict"
+            }
+          ],
+          "returns": "str：文本报告"
+        }
+      ]
+    },
+    {
       "tool": "cn_scan",
       "title": "扫描：目录 / 端口 / 参数 / 泄露 / 多地 Ping",
       "summary": "目录爆破；端口扫描（表达式 / 字典 / 代理轮换）；参数发现 Fuzz；.git/.svn/.DS_Store 源码泄露检测；多地 Ping 探活。",
@@ -5013,7 +5722,7 @@
         },
         {
           "name": "leak_scan",
-          "summary": "源码泄露检测：探测 ``.git`` / ``.svn`` / ``.DS_Store`` 是否可访问并尝试还原。",
+          "summary": "源码泄露检测：探测 ``.git`` / ``.svn`` / ``.DS_Store`` 是否可访问并尝试还原；另一类 ``files`` 按静态清单并发探测敏感文件（vim ``.swp`` / ``~`` / ``.bak`` 备份、``.env``、``.hg`` / ``.bzr``、整站打包、SQL 转储、Actuator / Druid 等），只报告不还原。",
           "module": "lib.leak_scan",
           "risk": "intrusive",
           "params": [
@@ -5027,7 +5736,7 @@
               "name": "kinds",
               "type": "list",
               "required": false,
-              "description": "检测类型子集（git / svn / ds_store），留空全查",
+              "description": "检测类型子集（git / svn / ds_store / files），留空全查",
               "default": null
             },
             {
@@ -6675,10 +7384,10 @@
     },
     {
       "tool": "cn_plugin",
-      "title": "第三方插件：发现 / 体检 / 受控直调",
-      "summary": "统一管理 mcp/plugins 下的第三方工具：列出已发现插件、查看详情、跑版本体检，以及以「参数数组 + 隔离 stdin + 超时上限」的方式受控直调。",
+      "title": "第三方插件：发现 / 体检 / 环境检测 / 受控直调",
+      "summary": "统一管理 mcp/plugins 下的第三方工具：列出已发现插件、查看详情、跑版本体检、检测运行环境（打包版独立解释器等），以及以「参数数组 + 隔离 stdin + 超时上限」的方式受控直调。",
       "guide": "插件调用永不经过 shell；stdin 默认 DEVNULL（stdio 模式下父进程 stdin 是 MCP 协议通道）。专用适配工具组：cn_sqlmap / cn_trufflehog / cn_oneforall / cn_flaskcookie / cn_filesensor。",
-      "op_count": 4,
+      "op_count": 5,
       "risks": [
         "intrusive",
         "safe"
@@ -6731,6 +7440,15 @@
           ],
           "returns": "dict：{ok, results: [{plugin, ok, returncode, version_line}]}",
           "notes": "慢工具（sqlmap 首次启动约 1~3s）会给每个插件 60s 上限。"
+        },
+        {
+          "name": "doctor",
+          "summary": "环境检测：当前运行模式（dev / 打包）下插件体系可用性 —— 插件清单、独立 Python 运行时是否部署、插件目录位置与缺失补装指引。",
+          "module": "cn_plugin",
+          "risk": "safe",
+          "params": [],
+          "returns": "dict：{mode, python_runtime, plugins_root, available, missing, plugins, verdict, install: [...]}",
+          "notes": "不执行任何插件命令（纯静态检测）；运行体检请用 op=\"check\"。打包精简版默认不带插件：verdict 会给出补装方法。"
         },
         {
           "name": "run",
@@ -6841,15 +7559,7 @@
               "type": "str",
               "required": false,
               "description": "注入技术：B/E/U/S/T/Q 可组合，如 BEU",
-              "default": "",
-              "choices": [
-                "B",
-                "E",
-                "U",
-                "S",
-                "T",
-                "Q"
-              ]
+              "default": ""
             },
             {
               "name": "tamper",

@@ -2,7 +2,7 @@
 # 安装：pip install -r mcp/requirements.txt
 #
 # 必需
-mcp>=2.3.0            # MCP Python SDK（FastMCP）
+mcp>=1.27,<2          # MCP Python SDK（FastMCP）；2.x 已移除 mcp.server.fastmcp.FastMCP
 requests>=2.31.0      # Web 系工具（web_fuzz / dir_scan / 指纹 / 代理池 …）
 #
 # 按工具组可选（缺失时对应工具组会被跳过，不影响其他组）

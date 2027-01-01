@@ -33,6 +33,9 @@ _IDLE_TTL = 300.0
 #: 最多保留的会话记录数。
 _MAX_SESSIONS = 256
 
+#: 当前传输模式：只有 HTTP 模式调用过 :func:`mount` 后才是 streamable-http。
+_transport = "stdio"
+
 
 @dataclass
 class _Session:
@@ -46,6 +49,10 @@ class _Session:
 #: 进程内共享注册表：session_id -> _Session（线程安全）。
 _lock = threading.Lock()
 _sessions: dict[str, _Session] = {}
+
+#: 被管理员标记「待断开」的会话：中间件见到这些 session_id 即拒绝后续请求并
+#: 让其失效。断开是「软断开」——MCP 客户端下次请求会收到 410 并停止。
+_disconnecting: set[str] = set()
 
 
 def _now() -> float:
@@ -65,6 +72,15 @@ def record(session_id: str | None, client: str, user_agent: str) -> None:
         if existing is None:
             if len(_sessions) >= _MAX_SESSIONS:
                 _prune_locked()
+            # If all records are still active, evict the least recently seen
+            # one rather than allowing the registry to grow without bound.
+            if len(_sessions) >= _MAX_SESSIONS:
+                oldest_id = min(
+                    _sessions,
+                    key=lambda sid: _sessions[sid].last_seen,
+                )
+                _sessions.pop(oldest_id, None)
+                _disconnecting.discard(oldest_id)
             _sessions[session_id] = _Session(
                 session_id=session_id, client=client, user_agent=user_agent)
         else:
@@ -80,6 +96,36 @@ def _prune_locked() -> None:
     cutoff = _now() - _IDLE_TTL
     for sid in [sid for sid, s in _sessions.items() if s.last_seen < cutoff]:
         _sessions.pop(sid, None)
+        _disconnecting.discard(sid)
+
+
+def disconnect(session_id: str) -> bool:
+    """标记一个会话待断开。返回是否确实存在该会话。
+
+    真正生效在下一个 HTTP 请求：中间件发现被标记的 session_id 会返回 410
+    Gone 并加 ``Connection: close``，客户端据此终止会话。stdio 模式无会话，
+    返回 False。
+    """
+    with _lock:
+        existed = session_id in _sessions
+        if existed:
+            _disconnecting.add(session_id)
+        return existed
+
+
+def is_disconnecting(session_id: str | None) -> bool:
+    """查询会话是否被标记待断开（供中间件调用）。"""
+    if not session_id:
+        return False
+    with _lock:
+        return session_id in _disconnecting
+
+
+def forget(session_id: str) -> None:
+    """彻底移除一个会话记录（断开完成后清理）。"""
+    with _lock:
+        _sessions.pop(session_id, None)
+        _disconnecting.discard(session_id)
 
 
 def snapshot() -> dict[str, Any]:
@@ -87,7 +133,7 @@ def snapshot() -> dict[str, Any]:
 
     返回::
 
-        {"transport": "streamable-http", "count": N,
+        {"transport": "stdio" | "streamable-http", "count": N,
          "sessions": [{"session_id", "client", "user_agent",
                        "created", "last_seen", "idle_seconds"}]}
     """
@@ -102,10 +148,11 @@ def snapshot() -> dict[str, Any]:
                 "created": round(s.created, 3),
                 "last_seen": round(s.last_seen, 3),
                 "idle_seconds": round(_now() - s.last_seen, 2),
+                "disconnecting": s.session_id in _disconnecting,
             })
         items.sort(key=lambda x: x["last_seen"], reverse=True)
         return {
-            "transport": "streamable-http",
+            "transport": _transport,
             "count": len(items),
             "sessions": items,
         }
@@ -158,7 +205,20 @@ class SessionTrackingMiddleware:
             return
         client = _client_from_scope(scope)
         user_agent = _ua_from_scope(scope)
-        record(_session_id_from_scope(scope), client, user_agent)
+        sid = _session_id_from_scope(scope)
+        # 被管理员断开的会话：拒绝后续请求，让客户端停止。
+        if is_disconnecting(sid):
+            from starlette.responses import JSONResponse
+            response = JSONResponse(
+                {"error": "session_terminated",
+                 "message": "该连接已被管理员断开"},
+                status_code=410,
+                headers={"Connection": "close"},
+            )
+            await response(scope, receive, send)
+            forget(sid)  # type: ignore[arg-type]
+            return
+        record(sid, client, user_agent)
         # 响应里也可能带 mcp-session-id（首次 initialize 时分配），包一层 send 捕获。
         async def _send(message) -> None:
             if message.get("type") == "http.response.start":
@@ -175,9 +235,10 @@ class SessionTrackingMiddleware:
 
 
 def mount(app) -> None:
-    """把 ``/__sessions`` 只读状态路由注册到 FastMCP 实例上（供 GUI 轮询）。
+    """把 ``/__sessions`` 状态 / 断开路由注册到 FastMCP 实例上（供 GUI 使用）。
 
-    依赖 ``fastmcp.custom_route``，路由不要求鉴权（仅本地管理用途）。
+    依赖 ``fastmcp.custom_route``。路由本身不校验身份，但实际部署时会被
+    :class:`~28zenro_mcp.auth.BearerAuthMiddleware` 统一保护（配置 token 后）。
     只在 HTTP 模式下由 ``cli.py`` 调用；stdio 模式无需也不会调用。
     """
     try:
@@ -185,6 +246,18 @@ def mount(app) -> None:
     except ImportError:  # pragma: no cover - 无 starlette 时（理论上不会）降级
         return
 
+    global _transport
+    _transport = "streamable-http"
+
     @app.custom_route("/__sessions", methods=["GET"])
     async def _sessions_route(request):  # noqa: ANN001
         return JSONResponse(snapshot())
+
+    @app.custom_route("/__sessions/{session_id}/disconnect", methods=["POST"])
+    async def _disconnect_route(request):  # noqa: ANN001
+        session_id = request.path_params.get("session_id", "")
+        ok = disconnect(session_id)
+        return JSONResponse(
+            {"ok": ok, "session_id": session_id},
+            status_code=200 if ok else 404,
+        )

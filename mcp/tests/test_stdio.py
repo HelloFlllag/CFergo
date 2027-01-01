@@ -42,6 +42,8 @@ class StdioClient:
         )
         self._messages: queue.Queue[dict[str, Any] | None] = queue.Queue()
         self._stderr: list[str] = []
+        #: 服务端主动发来的请求（sampling / elicitation 等）先排队，不误报为错误。
+        self.server_requests: list[dict[str, Any]] = []
         threading.Thread(target=self._read_stdout, daemon=True).start()
         threading.Thread(target=self._read_stderr, daemon=True).start()
 
@@ -88,6 +90,10 @@ class StdioClient:
                 return message
             if message.get("id") is None:
                 continue  # 通知 / 服务端日志帧
+            if "method" in message:
+                # 合法的 server→client 请求，不能当成意外响应。
+                self.server_requests.append(message)
+                continue
             raise AssertionError(f"收到意外响应：{message}")
 
     def notify(self, method: str, params: dict[str, Any] | None = None) -> None:
@@ -191,8 +197,32 @@ class TestStdioServer(unittest.TestCase):
         response = self.client.request(6, "resources/list")
         resources = (response.get("result") or {}).get("resources") or []
         uris = {resource["uri"] for resource in resources}
-        self.assertIn("28zenro://contract", uris)
-        self.assertIn("28zenro://guide", uris)
+        self.assertIn("zenro://contract", uris)
+        self.assertIn("zenro://guide", uris)
+
+    def test_progress_token_and_cancellation(self) -> None:
+        """带 progressToken 的调用要正常完成；取消通知不能打断后续调用。"""
+        response = self.client.request(7, "tools/call", {
+            "name": "cn_codec",
+            "arguments": {"op": "base64_encrypt", "params": {"data": "flag"}},
+            "_meta": {"progressToken": "tok-1"},
+        })
+        self.assertTrue(_tool_text(response)["ok"], response)
+        self.client.notify("notifications/cancelled", {
+            "requestId": 7, "reason": "test"})
+        response = self.client.request(8, "tools/call", {
+            "name": "cn_codec",
+            "arguments": {"op": "base64_encrypt", "params": {"data": "ok"}},
+        })
+        self.assertEqual(_tool_text(response)["data"], "b2s=")
+
+    def test_sessions_transport_is_stdio(self) -> None:
+        response = self.client.request(9, "tools/call", {
+            "name": "cn_help", "arguments": {"op": "sessions"},
+        })
+        payload = _tool_text(response)
+        self.assertTrue(payload["ok"], payload)
+        self.assertEqual(payload["data"]["transport"], "stdio")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 """cn_codec —— 编解码工具组。
 
 覆盖 ``lib.base_codec`` / ``lib.char_codec`` / ``lib.rot_codec`` /
-``lib.number_base_codec`` / ``lib.string_codec`` / ``lib.esolang``。
+``lib.morse_codec`` / ``lib.number_base_codec`` / ``lib.string_codec`` /
+``lib.esolang``。
 全部为纯计算（不联网、不读写业务文件），``risk=safe``。
 """
 
@@ -10,8 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from lib import (base_codec, char_codec, esolang, number_base_codec,
-                 rot_codec, string_codec)
+from lib import (base_codec, char_codec, esolang, morse_codec,
+                 number_base_codec, rot_codec, string_codec)
 
 from ..contract import Group, flag, make_op, num, obj, txt
 
@@ -94,6 +95,18 @@ OPS = [
             [_data("明文")], returns="str：猪圈符号密文"),
     make_op(char_codec.pigpen_decrypt, "猪圈密码解密：猪圈符号还原为大写字母。",
             [_data("猪圈符号密文")], returns="str：明文"),
+    make_op(morse_codec.morse_encrypt,
+            "摩斯电码编码：明文 -> ``.`` / ``-`` 电码；字母用 letter_sep 分隔，单词用 word_sep 分隔。",
+            [_data("明文"),
+             txt("word_sep", default="/", desc="单词分隔符（默认 /）"),
+             txt("letter_sep", default=" ", desc="字母分隔符（默认一个空格）")],
+            returns="str：摩斯电码", example={"data": "SOS"}),
+    make_op(morse_codec.morse_decrypt,
+            "摩斯电码解码：电码 -> 大写明文；默认按空格分字母、/ 或 | 分单词。",
+            [_data("摩斯电码，如 ``... --- ...``"),
+             txt("word_sep", default="/", desc="单词分隔符（默认 /）"),
+             txt("letter_sep", default=" ", desc="字母分隔符（默认一个空格）")],
+            returns="str：大写明文", example={"data": "... --- ..."}),
 
     # ------------------------------------------------------------------ ROT
     make_op(rot_codec.rot13_encrypt, "ROT13：字母位移 13 位（自逆）。",
@@ -216,7 +229,7 @@ GROUP = Group(
     name="cn_codec",
     title="编解码 / 进制 / 深奥语言",
     summary=("文本与编码互转：Base16/32/64/58/62/85/91/92、UUencode、XXencode、"
-             "凯撒与猪圈、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、"
+             "凯撒、猪圈与摩斯、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、"
              "ASCII 码点、编码转换、Brainfuck / Ook! / jother / JSFuck。"),
     ops=OPS,
     guide=("全部为纯计算 op，无副作用。解码类 op 输入非法时返回 ok=false，"

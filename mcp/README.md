@@ -8,8 +8,8 @@ Cherry Studio / 自研 Agent 调用。
 
 - 文档：[CONTRACT.md](CONTRACT.md)（方法契约，全部 op 的参数 / 返回 / 风险）
 - 机器可读契约：[docs/ops.json](docs/ops.json)（`python mcp/server.py --export` 生成）
-- 旧入口 `../mcp_server.py` 只覆盖 17 个 Web 工具；本目录是**全量重写版**，
-  两套互不依赖，可并存。
+- 旧入口 `../mcp_server.py` 现为**兼容薄壳**，转发到本目录的 `server.py`；
+  两套入口不再各自实现一套工具，宿主沿用旧路径也会得到全部 17 组工具。
 
 ## 目录结构
 
@@ -182,7 +182,7 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 | 工具 | op 数 | 内容 |
 | --- | ---: | --- |
 | `cn_help` | 5 | 发现 / 契约查询 / 审计 / 版本 / 导出 |
-| `cn_codec` | 67 | Base16/32/64/58/62/85/91/92、UU/XXencode、凯撒、猪圈、ROT、进制互转、URL/QP/HTML/Unicode 转义、ASCII、编码转换、Brainfuck/Ook!/jother/JSFuck |
+| `cn_codec` | 69 | Base16/32/64/58/62/85/91/92、UU/XXencode、凯撒、猪圈、摩斯、ROT、进制互转、URL/QP/HTML/Unicode 转义、ASCII、编码转换、Brainfuck/Ook!/jother/JSFuck |
 | `cn_data` | 17 | JSON 美化/压缩/分析/摊平/构建、文件↔十六进制、文本对比与去重 |
 | `cn_crypto` | 64 | MD5/SHA/SHA3、哈希长度扩展、SM2/SM3/SM4、RSA 分解与攻击、JWT、密文识别 |
 | `cn_image` | 14 | 图片↔Base64、LSB 隐写（容量/嵌入/提取/盲猜）、可见水印 |

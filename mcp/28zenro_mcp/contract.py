@@ -407,6 +407,8 @@ class Ctx:
     settings: Settings
     stop: threading.Event = field(default_factory=threading.Event)
     prefix: str = ""
+    #: 可选的协议级进度回调（由 MCP 层注入）；纯测试 / CLI 场景为 None。
+    progress_cb: Callable[..., None] | None = None
 
     def log(self, message: str) -> None:
         log(f"{self.prefix}{message}")
@@ -416,6 +418,11 @@ class Ctx:
         text = " ".join(str(arg) for arg in args if arg is not None)
         if text:
             self.log(text)
+        if self.progress_cb is not None:
+            try:
+                self.progress_cb(*args)
+            except Exception:  # noqa: BLE001 - 进度上报失败不能影响工具本身
+                pass
 
     def warn(self, message: str) -> None:
         self.log(f"[warn] {message}")

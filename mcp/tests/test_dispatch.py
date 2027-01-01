@@ -14,10 +14,15 @@ _MCP_DIR = Path(__file__).resolve().parent.parent
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 
-from 28zenro_mcp.bootstrap import PROJECT_ROOT, Settings  # noqa: E402
-from 28zenro_mcp.contract import Ctx, Param, run_op  # noqa: E402
-from 28zenro_mcp.envelope import to_jsonable  # noqa: E402
-from 28zenro_mcp.ops import GROUPS  # noqa: E402
+# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+import importlib
+PROJECT_ROOT = importlib.import_module("28zenro_mcp.bootstrap").PROJECT_ROOT
+Settings = importlib.import_module("28zenro_mcp.bootstrap").Settings
+Ctx = importlib.import_module("28zenro_mcp.contract").Ctx
+Param = importlib.import_module("28zenro_mcp.contract").Param
+run_op = importlib.import_module("28zenro_mcp.contract").run_op
+to_jsonable = importlib.import_module("28zenro_mcp.envelope").to_jsonable
+GROUPS = importlib.import_module("28zenro_mcp.ops").GROUPS
 
 INDEX = {group.name: group for group in GROUPS}
 CTX = Ctx(settings=Settings())
@@ -101,7 +106,8 @@ class TestCoercion(unittest.TestCase):
 
 class TestMasking(unittest.TestCase):
     def test_secret_keys_masked(self) -> None:
-        from 28zenro_mcp.envelope import mask_params
+        import importlib
+        mask_params = importlib.import_module("28zenro_mcp.envelope").mask_params
         masked = mask_params({
             "password": "hunter2", "user": "root", "api_key": "sk-xxx",
             "token": "abc", "cookie": "sid=1", "private_key": "deadbeef",
@@ -117,7 +123,8 @@ class TestMasking(unittest.TestCase):
         self.assertEqual(masked["data"], "flag")
 
     def test_meta_params_masked_in_envelope(self) -> None:
-        from 28zenro_mcp.envelope import envelope_ok
+        import importlib
+        envelope_ok = importlib.import_module("28zenro_mcp.envelope").envelope_ok
         payload = envelope_ok("cn_demo", "op", "ok", module="lib.demo",
                               params={"password": "p", "text": "t"})
         self.assertEqual(payload["meta"]["params"]["password"], "***")

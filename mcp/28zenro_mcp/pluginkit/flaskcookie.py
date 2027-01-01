@@ -24,7 +24,7 @@ from hashlib import sha1
 from typing import Any
 
 from ..contract import (Ctx, Group, anyp, custom_op, num, txt)
-from ..envelope import ToolError
+from ..envelope import ToolError, mask_command_args
 from .runtime import (first_line, get_plugin, plugin_result, run_plugin)
 
 _KEY = "flaskcookie"
@@ -133,8 +133,11 @@ def _decode(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
         args += ["-s", secret]
     run = run_plugin(plugin, args, timeout=a["max_seconds"])
     text = run.stdout.strip()
-    payload: dict[str, Any] = {"args": args, "cookie": cookie,
-                               "secret_used": bool(secret)}
+    payload: dict[str, Any] = {
+        "args": mask_command_args(args),
+        "cookie": "***" if cookie else cookie,
+        "secret_used": bool(secret),
+    }
     if "[Decoding error]" in text and secret:
         value = _native_decode(cookie, secret)
         payload.update({"source": "native", "value": value,

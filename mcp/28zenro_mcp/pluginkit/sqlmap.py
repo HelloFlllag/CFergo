@@ -23,6 +23,7 @@ from typing import Any
 
 from ..bootstrap import PROJECT_ROOT
 from ..contract import (Ctx, Group, arr, custom_op, flag, flt, num, txt)
+from ..envelope import ToolError, mask_command_args
 from .runtime import (RunResult, get_plugin, plugin_result, run_plugin,
                       first_line)
 
@@ -43,6 +44,18 @@ def _output_dir(slug: str) -> Path:
     return PROJECT_ROOT / "output" / "sqlmap" / f"{safe}-{stamp}"
 
 
+def _normalize_technique(value: Any) -> str:
+    """校验并规范化 sqlmap 的 --technique（支持 BEU 这类组合与小写）。"""
+    text = str(value or "").strip().upper()
+    if text and not re.fullmatch(rf"[{''.join(_TECHNIQUES)}]{{1,6}}", text):
+        raise ToolError(
+            "range_error",
+            f"注入技术 {value!r} 非法：只能由 B/E/U/S/T/Q 组合（如 BEU）",
+            field="technique",
+        )
+    return text
+
+
 def _common(a: dict[str, Any], out_dir: Path) -> list[str]:
     args = ["-u", a["url"], "--batch", "--disable-coloring",
             "--output-dir", str(out_dir)]
@@ -52,8 +65,9 @@ def _common(a: dict[str, Any], out_dir: Path) -> list[str]:
         args += ["--risk", str(a["risk"])]
     if a["dbms"]:
         args += ["--dbms", a["dbms"]]
-    if a["technique"]:
-        args += ["--technique", a["technique"].upper()]
+    technique = _normalize_technique(a["technique"])
+    if technique:
+        args += ["--technique", technique]
     if a["tamper"]:
         args += ["--tamper", a["tamper"]]
     if a["threads"] is not None:
@@ -146,7 +160,7 @@ def _invoke(a: dict[str, Any], args: list[str], *,
     plugin = get_plugin(_KEY)
     run: RunResult = run_plugin(plugin, args, timeout=a["max_seconds"])
     extras: dict[str, Any] = {
-        "args": args,
+        "args": mask_command_args(args),
         "output_dir": str(out_dir),
         "output_dir_rel": _rel(out_dir),
     }
@@ -285,7 +299,7 @@ OPS = [
                    minimum=1, maximum=3),
                txt("dbms", desc="指定后端数据库（mysql / mssql / postgresql / oracle …）"),
                txt("technique", desc="注入技术：B/E/U/S/T/Q 可组合，如 BEU",
-                   choices=_TECHNIQUES),
+               ),
                txt("tamper", desc="tamper 脚本（逗号分隔），先用 tamper_list 查名字"),
                num("threads", default=None, desc="并发线程 1~10", minimum=1, maximum=10),
                num("http_timeout", default=None, desc="单请求超时（秒）", minimum=1),

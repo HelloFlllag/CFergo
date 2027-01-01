@@ -33,7 +33,9 @@ def main() -> int:
     """把 ``mcp`` 目录挂进 ``sys.path`` 后转交 ``28zenro_mcp.cli``。"""
     if str(_HERE) not in sys.path:
         sys.path.insert(0, str(_HERE))
-    from 28zenro_mcp.cli import main as cli_main  # 延迟导入：打包时由 Analysis 收集
+    # 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+    import importlib
+    cli_main = importlib.import_module("28zenro_mcp.cli").main
 
     return int(cli_main())
 

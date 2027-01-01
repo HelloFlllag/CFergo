@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -14,12 +15,19 @@ _MCP_DIR = Path(__file__).resolve().parent.parent
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 
-from 28zenro_mcp.bootstrap import Settings  # noqa: E402
-from 28zenro_mcp.contract import Ctx, run_op  # noqa: E402
-from 28zenro_mcp.envelope import ToolError  # noqa: E402
-from 28zenro_mcp.ops import GROUPS  # noqa: E402
-from 28zenro_mcp.pluginkit.runtime import (PLUGINS, get_plugin,  # noqa: E402
-                                              run_plugin)
+# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+import importlib
+Settings = importlib.import_module("28zenro_mcp.bootstrap").Settings
+Ctx = importlib.import_module("28zenro_mcp.contract").Ctx
+run_op = importlib.import_module("28zenro_mcp.contract").run_op
+_envelope = importlib.import_module("28zenro_mcp.envelope")
+ToolError = _envelope.ToolError
+mask_command_args = _envelope.mask_command_args
+GROUPS = importlib.import_module("28zenro_mcp.ops").GROUPS
+_runtime = importlib.import_module("28zenro_mcp.pluginkit.runtime")
+PLUGINS = _runtime.PLUGINS
+get_plugin = _runtime.get_plugin
+run_plugin = _runtime.run_plugin
 
 INDEX = {group.name: group for group in GROUPS}
 CTX = Ctx(settings=Settings())
@@ -78,6 +86,47 @@ class TestSafety(unittest.TestCase):
         plugin = get_plugin("trufflehog")
         with self.assertRaises(ToolError):
             run_plugin(plugin, ["a\x00b"], timeout=5)
+
+    def test_command_args_are_masked_for_echo(self) -> None:
+        argv = ["-u", "http://x/?a=1", "--cookie", "session=SECRET",
+                "--data=id=1&token=SECRET", "--proxy", "http://user:pw@h",
+                "--batch"]
+        masked = mask_command_args(argv)
+        self.assertEqual(masked[3], "***")
+        self.assertEqual(masked[4], "--data=***")
+        self.assertEqual(masked[5], "--proxy")
+        self.assertEqual(masked[6], "***")
+        self.assertEqual(masked[-1], "--batch")
+        self.assertNotIn("SECRET", " ".join(masked))
+        self.assertNotIn("pw", " ".join(masked))
+        # 原始列表不能被就地修改（要原样交给子进程）。
+        self.assertEqual(argv[3], "session=SECRET")
+
+    def test_short_flags_are_case_sensitive(self) -> None:
+        """大写 -D/-C/-T 是 sqlmap 的安全参数，不得被误打成 ***。
+
+        小写 -c/-s/-d 才是敏感值（flaskcookie 的 cookie/secret、sqlmap 的
+        数据库连接串）。历史 bug：统一 .lower() 后把 -D mydb 误伤。
+        """
+        safe = ["-u", "http://x/?id=1", "-D", "mydb", "-T", "users",
+                "-C", "id,pass"]
+        self.assertEqual(mask_command_args(safe), safe)
+
+        secret = ["decode", "-c", "session=SECRET", "-s", "mysecret"]
+        self.assertEqual(mask_command_args(secret),
+                         ["decode", "-c", "***", "-s", "***"])
+        self.assertEqual(secret[2], "session=SECRET")  # 原列表未改
+
+    def test_plugin_result_masks_command_echo(self) -> None:
+        plugin = get_plugin("sqlmap")
+        run = _runtime.RunResult(
+            command=[sys.executable, str(plugin.entry), "--cookie",
+                     "session=SECRET", "-u", "http://example.com/?id=1"],
+            returncode=0, stdout="", stderr="", duration_ms=1.0,
+        )
+        payload = _runtime.plugin_result(run, plugin)
+        self.assertNotIn("SECRET", json.dumps(payload, ensure_ascii=False))
+        self.assertIn("***", payload["command"])
 
     def test_unknown_plugin(self) -> None:
         payload = call("cn_plugin", "run", {"plugin": "../evil", "args": ["x"]})

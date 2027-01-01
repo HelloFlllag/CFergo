@@ -199,6 +199,50 @@ def mask_params(params: dict[str, Any]) -> dict[str, Any]:
     return masked
 
 
+#: 命令行里"后跟敏感值"的选项（脱敏回显用，实际执行不受影响）。
+#: 注意：**大小写敏感**。小写短选项在 flaskcookie 里是敏感值（``-c`` cookie、
+#: ``-s`` secret、``-d`` 数据库连接串），而对应的大写形式在 sqlmap 里是安全值
+#: （``-D`` 库名、``-C`` 列名、``-T`` 表名）。绝不能统一转小写后匹配，否则会
+#: 把 ``-D mydb`` / ``-C id,pass`` 这类合法参数误打成 ``***``。
+_SENSITIVE_FLAGS = frozenset({
+    "-s", "--secret", "-c", "--cookie", "-d", "--data", "--token",
+    "--api-key", "--authorization", "--proxy", "--headers",
+    "--password", "--passwd", "--pwd", "--key",
+})
+
+
+def mask_command_args(args: list[str]) -> list[str]:
+    """把命令行实参中敏感选项的值替换为 ``***``（供插件结果回显）。
+
+    ``mask_params`` 只覆盖 ``meta.params``；插件适配器直接把 argv 塞进
+    ``data``，Cookie / POST 数据 / 代理凭据会原样泄露给宿主与日志。本函数
+    在执行前复制一份用于回显，不影响真正传给子进程的列表。
+    """
+    masked: list[str] = []
+    hide_next = False
+    for arg in args:
+        text = str(arg)
+        if hide_next:
+            masked.append("***")
+            hide_next = False
+            continue
+        # 短选项大小写敏感：大写 -D/-C/-T 是 sqlmap 的安全参数，小写 -c/-s/-d
+        # 才是敏感值；长选项统一小写书写，做大小写不敏感匹配以增强防护。
+        flag = text.split("=", 1)[0]
+        sensitive = flag in _SENSITIVE_FLAGS or (
+            flag.startswith("--") and flag.lower() in _SENSITIVE_FLAGS
+        )
+        if sensitive:
+            if "=" in text:
+                masked.append(f"{text.split('=', 1)[0]}=***")
+            else:
+                masked.append(text)
+                hide_next = True
+        else:
+            masked.append(text)
+    return masked
+
+
 # ---------------------------------------------------------------------------
 # 信封构造
 # ---------------------------------------------------------------------------

@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ..bootstrap import PROJECT_ROOT
-from ..envelope import ToolError
+from ..envelope import ToolError, mask_command_args
 
 #: 插件根目录（mcp/plugins）。
 PLUGINS_ROOT = PROJECT_ROOT / "mcp" / "plugins"
@@ -442,7 +442,7 @@ def plugin_result(run: RunResult, plugin: Plugin,
     payload: dict[str, Any] = {
         "success": success,
         "plugin": plugin.key,
-        "command": run.command,
+        "command": mask_command_args([str(arg) for arg in run.command]),
         "returncode": run.returncode,
         "duration_ms": round(run.duration_ms, 1),
         "timed_out": run.timed_out,

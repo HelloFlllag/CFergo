@@ -11,52 +11,87 @@
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+import anyio
+from mcp.server.fastmcp import Context, FastMCP
 
 from . import __version__
 from .bootstrap import log, settings
 from .contract import Ctx, Group, run_op
 from .ops import GROUPS
 
-INSTRUCTIONS = """\
-28zenro 密码学 / 安全工具集（Python，本地执行）。
 
-调用形态（所有工具一致）：
-    cn_<group>(op="<操作名>", params={...})
+def _instructions() -> str:
+    """从真实注册表生成工具组清单，避免文档与实际工具集漂移。"""
+    groups = "\n".join(f"- {g.name:<16}{g.summary}" for g in GROUPS)
+    return (
+        "28zenro 密码学 / 安全工具集（Python，本地执行）。\n\n"
+        "调用形态（所有工具一致）：\n"
+        "    cn_<group>(op=\"<操作名>\", params={...})\n\n"
+        "推荐流程：\n"
+        "1. cn_help(op=\"list\")                      → 全部工具与 op 名单\n"
+        "2. cn_help(op=\"help\", params={\"op\": \"…\"})  → 该 op 的参数表 / 返回 / 示例\n"
+        "3. 调用目标工具\n"
+        "4. 结果统一是 {\"ok\": bool, \"tool\", \"op\", \"data\"|\"error\", \"meta\"}\n\n"
+        f"工具组（共 {len(GROUPS)} 个）：\n{groups}\n\n"
+        "注意：\n"
+        "- 主动探测与爆破类 op 仅可用于已授权目标；\n"
+        "- 长任务都有参数上限（如 max_seconds / max_links / limit），先小范围试探；\n"
+        "- 进度日志写 stderr，宿主提供 progressToken 时也会发 notifications/progress。\n"
+    )
 
-推荐流程：
-1. cn_help(op="list")                      → 全部工具与 op 名单
-2. cn_help(op="help", params={"op": "…"})  → 该 op 的参数表 / 返回 / 示例
-3. 调用目标工具
-4. 结果统一是 {"ok": bool, "tool", "op", "data"|"error", "meta"}
 
-工具组：
-- cn_help    发现 / 契约 / 自检
-- cn_codec   编解码 / 进制 / ROT / 深奥语言
-- cn_data    JSON / 文件↔十六进制 / 文本对比去重
-- cn_crypto  哈希 / 国密 SM / RSA / JWT / 密文识别
-- cn_image   图片 Base64 / LSB 隐写 / 可见水印
-- cn_web     Web Fuzz / JSFinder / 指纹 / 收录 / DNS
-- cn_scan    目录 / 端口 / 参数 / 泄露 / 多地 Ping
-- cn_attack  SSTI / MySQL / 微信凭证 / ZIP / 哈希爆破
-- cn_llm     对话 / 向量 / OCR / 翻译（OpenAI 兼容）
-- cn_misc    番茄钟 / 代理池 / 局域网共享客户端
-
-注意：
-- 主动探测与爆破类 op 仅可用于已授权目标；
-- 长任务都有参数上限（如 max_seconds / max_links / limit），先小范围试探；
-- 进度日志写 stderr，不会污染协议通道。
-"""
+INSTRUCTIONS = _instructions()
 
 
 def _make_tool(group: Group):
-    """生成一个工具函数：签名固定为 (op, params)，返回统一信封。"""
+    """生成一个工具函数：签名固定为 (op, params, ctx)，返回统一信封。
 
-    def tool(op: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-        ctx = Ctx(settings=settings(), prefix=f"{group.name}/{op} ")
-        return run_op(group, op, params, ctx)
+    ``ctx`` 由 MCP SDK 注入。工具体放到工作线程执行，事件循环保持可响应：
+    客户端发来 ``notifications/cancelled`` 时置位 ``Ctx.stop``，让支持 stop
+    的 lib 函数尽快退出；进度回调则转发为协议级 progress 通知。
+    """
+
+    async def tool(op: str, params: dict[str, Any] | None = None,
+                   mcp_ctx: Context | None = None) -> dict[str, Any]:
+        stop = threading.Event()
+        progress_cb = None
+        if mcp_ctx is not None:
+            async def _report(*args: Any) -> None:
+                numbers = [a for a in args
+                           if isinstance(a, (int, float)) and not isinstance(a, bool)]
+                message = " ".join(
+                    str(a) for a in args
+                    if not isinstance(a, (int, float)) or isinstance(a, bool))
+                await mcp_ctx.report_progress(
+                    numbers[0] if numbers else 0,
+                    numbers[1] if len(numbers) > 1 else None,
+                    message or None,
+                )
+
+            def progress_cb(*args: Any) -> None:  # type: ignore[no-redef]
+                try:
+                    anyio.from_thread.run(_report, *args)
+                except BaseException:  # noqa: BLE001 - 进度失败不能影响工具
+                    pass
+
+        ctx = Ctx(settings=settings(), prefix=f"{group.name}/{op} ",
+                  stop=stop, progress_cb=progress_cb)
+
+        def _run() -> dict[str, Any]:
+            return run_op(group, op, params, ctx)
+
+        try:
+            # cancellable=True：取消时立刻把 CancelledError 抛给本协程（从而
+            # 置位 stop），工作线程自然收尾；否则 anyio 默认会等线程跑完。
+            return await anyio.to_thread.run_sync(_run, cancellable=True)
+        except BaseException:
+            # anyio 取消的是等待中的协程，工作线程不会自动停下；把 stop
+            # 传进去，让检查 stop 的扫描 / 爆破循环自行收尾。
+            stop.set()
+            raise
 
     tool.__name__ = group.name
     tool.__qualname__ = group.name
@@ -86,8 +121,14 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
         log_level="ERROR" if not debug else "DEBUG",
     )
     from .bootstrap import ALWAYS_ON_GROUPS
-    disabled = {str(name) for name in
-                (settings().section("mcp_server").get("disabled_groups") or [])}
+    raw_disabled = settings().section("mcp_server").get("disabled_groups") or []
+    # Be defensive with hand-edited config files: a single string should mean
+    # one group, not an iterable of individual characters.
+    if isinstance(raw_disabled, str):
+        raw_disabled = [raw_disabled]
+    elif not isinstance(raw_disabled, (list, tuple, set)):
+        raw_disabled = []
+    disabled = {name for name in raw_disabled if isinstance(name, str)}
     skipped: list[str] = []
     registered_ops = 0
     for group in GROUPS:
@@ -105,15 +146,23 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
         registered_ops += len(group.ops)
     _register_resources(app)
     if track_sessions:
+        from .auth import BearerAuthMiddleware
         from .session_tracker import SessionTrackingMiddleware, mount
         mount(app)  # 注册 /__sessions 只读状态路由
         # 包裹 streamable_http_app：让 FastMCP 构造出的 Starlette app 在
-        # 返回前套上连接追踪中间件（捕获 IP / UA / session-id）。
+        # 返回前依次套上「鉴权 → 连接追踪」两层中间件。
         _original = app.streamable_http_app
 
         def _wrapped_streamable_http_app():
             inner = _original()
-            return SessionTrackingMiddleware(inner)
+            auth = BearerAuthMiddleware(inner)
+            if auth.enabled:
+                log(f"HTTP 鉴权已启用（密钥池 {auth.count} 把，命中任意一把即可）")
+            else:
+                log("[warn] 密钥池为空，HTTP 服务当前无鉴权（仅建议本地回环使用）")
+            # Authenticate before recording request metadata. Otherwise an
+            # unauthenticated caller could pollute the session registry.
+            return BearerAuthMiddleware(SessionTrackingMiddleware(inner))
 
         app.streamable_http_app = _wrapped_streamable_http_app  # type: ignore[method-assign]
     log(f"已注册 {len(GROUPS) - len(skipped)} 个工具 / {registered_ops} 个 op"
@@ -125,7 +174,9 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
 def _register_resources(app: FastMCP) -> None:
     """把契约与用法作为 MCP 资源暴露，宿主可直接读取。"""
 
-    @app.resource("28zenro://contract",
+    # URI scheme 必须以字母开头（RFC 3986），pydantic 2.13 起对
+    # AnyUrl 校验变严格，``28zenro://`` 会直接抛 ValidationError。
+    @app.resource("zenro://contract",
                   name="28zenro-contract",
                   title="28zenro 方法契约",
                   description="全部工具与 op 的机器可读契约（JSON）",
@@ -139,7 +190,7 @@ def _register_resources(app: FastMCP) -> None:
         }
         return json.dumps(payload, ensure_ascii=False, indent=2)
 
-    @app.resource("28zenro://guide",
+    @app.resource("zenro://guide",
                   name="28zenro-guide",
                   title="28zenro 调用指南",
                   description="调用约定与推荐流程（Markdown）",

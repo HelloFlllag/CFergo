@@ -2,7 +2,7 @@
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `28zenro_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
-工具组 17 个，op 合计 289 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
+工具组 17 个，op 合计 292 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
 ## 1. 调用约定
 
@@ -141,7 +141,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 ### cn_help —— 元工具：发现 / 契约 / 自检
 
-工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）。
+工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）。
 
 > 任何不确定 op 名或参数时，先调 cn_help(op="list")，再 cn_help(op="help")。
 
@@ -152,6 +152,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 | `audit` | — | dict：{ok, issue_count, issues, checked_ops} | `safe` |
 | `version` | — | dict：版本与环境信息 | `safe` |
 | `export` | — | dict：{server, conventions, tools: [...]} | `safe` |
+| `sessions` | — | dict：{transport, count, sessions: [...]} | `safe` |
 
 <details><summary>参数详情</summary>
 
@@ -181,11 +182,16 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 - 无参数
 - 返回：dict：{server, conventions, tools: [...]}
 
+**`sessions`**（cn_help）—— 查询当前活跃连接（HTTP 模式）：返回连接数、session_id、来源 IP、User-Agent、创建/最近活跃时间。stdio 模式返回空列表。
+
+- 无参数
+- 返回：dict：{transport, count, sessions: [...]}
+
 </details>
 
 ### cn_codec —— 编解码 / 进制 / 深奥语言
 
-文本与编码互转：Base16/32/64/58/62/85/91/92、UUencode、XXencode、凯撒与猪圈、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、ASCII 码点、编码转换、Brainfuck / Ook! / jother / JSFuck。
+文本与编码互转：Base16/32/64/58/62/85/91/92、UUencode、XXencode、凯撒、猪圈与摩斯、ROT13/47/N、任意进制互转、URL / QP / HTML / Unicode 转义、ASCII 码点、编码转换、Brainfuck / Ook! / jother / JSFuck。
 
 > 全部为纯计算 op，无副作用。解码类 op 输入非法时返回 ok=false，错误码为 lib_error，message 里带原因。
 
@@ -217,6 +223,8 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 | `caesar_decrypt` | `data*`, `shift*` | str：明文 | `safe` |
 | `pigpen_encrypt` | `data*` | str：猪圈符号密文 | `safe` |
 | `pigpen_decrypt` | `data*` | str：明文 | `safe` |
+| `morse_encrypt` | `data*`, `word_sep`, `letter_sep` | str：摩斯电码 | `safe` |
+| `morse_decrypt` | `data*`, `word_sep`, `letter_sep` | str：大写明文 | `safe` |
 | `rot13_encrypt` | `data*` | str：ROT13 结果 | `safe` |
 | `rot13_decrypt` | `data*` | str：ROT13 结果 | `safe` |
 | `rot47_encrypt` | `data*` | str：ROT47 结果 | `safe` |
@@ -399,6 +407,22 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 - `data`，**必填**，`str`：猪圈符号密文
 - 返回：str：明文
+
+**`morse_encrypt`**（lib.morse_codec）—— 摩斯电码编码：明文 -> ``.`` / ``-`` 电码；字母用 letter_sep 分隔，单词用 word_sep 分隔。
+
+- `data`，**必填**，`str`：明文
+- `word_sep`，默认 `'/'`，`str`：单词分隔符（默认 /）
+- `letter_sep`，默认 `' '`，`str`：字母分隔符（默认一个空格）
+- 返回：str：摩斯电码
+- 示例：`{"data": "SOS"}`
+
+**`morse_decrypt`**（lib.morse_codec）—— 摩斯电码解码：电码 -> 大写明文；默认按空格分字母、/ 或 | 分单词。
+
+- `data`，**必填**，`str`：摩斯电码，如 ``... --- ...``
+- `word_sep`，默认 `'/'`，`str`：单词分隔符（默认 /）
+- `letter_sep`，默认 `' '`，`str`：字母分隔符（默认一个空格）
+- 返回：str：大写明文
+- 示例：`{"data": "... --- ..."}`
 
 **`rot13_encrypt`**（lib.rot_codec）—— ROT13：字母位移 13 位（自逆）。
 
@@ -830,7 +854,7 @@ MD5/SHA/SHA3 摘要与哈希长度扩展；SM3/SM4/SM2 全套国密；RSA 分解
 | `text_to_int` | `text*` | int：整数 | `safe` |
 | `crt` | `remainders*`, `moduli*` | int：最小非负解 | `safe` |
 | `parse` | `token*` | dict：{header, payload, signature(hex), header_raw, payload_raw, signature_raw, algorithm, extra} | `safe` |
-| `verify` | `token*`, `key` | bool：是否通过校验 | `safe` |
+| `verify` | `token*`, `key`, `expected_alg`, `allow_none` | bool：是否通过校验 | `safe` |
 | `create` | `header*`, `payload*`, `key`, `algorithm` | str：JWT 字符串 | `safe` |
 | `resign` | `token*`, `key`, `algorithm` | str：新 JWT | `safe` |
 | `sign` | `algorithm*`, `signing_input*`, `key` | dict：{hex, length, text, is_text} | `safe` |
@@ -1168,11 +1192,14 @@ MD5/SHA/SHA3 摘要与哈希长度扩展；SM3/SM4/SM2 全套国密；RSA 分解
 - `token`，**必填**，`str`：JWT 字符串
 - 返回：dict：{header, payload, signature(hex), header_raw, payload_raw, signature_raw, algorithm, extra}
 
-**`verify`**（lib.jwt_codec）—— 校验 JWT 签名。
+**`verify`**（lib.jwt_codec）—— 校验 JWT 签名（默认拒绝 alg=none，不盲信头部算法）。
 
 - `token`，**必填**，`str`：JWT 字符串
 - `key`，默认 `''`，`str`：HMAC 密钥或 PEM 公钥
+- `expected_alg`，默认 `null`，`str`，可选 `HS256` / `HS384` / `HS512` / `RS256` / `RS384` / `RS512` / `ES256` / `ES384` / `ES512` / `none`：期望算法（可选）；给出时先核对头部，不匹配返回 false
+- `allow_none`，默认 `False`，`bool`：仅 CTF / 教学场景：允许无签名的 alg=none 令牌
 - 返回：bool：是否通过校验
+- 备注：默认拒绝 alg=none；需要 CTF 语义时显式 allow_none=true。
 
 **`create`**（lib.jwt_codec）—— 创建并签名 JWT。
 
@@ -2371,7 +2398,7 @@ sqlmap 二次封装：注入探测（scan）、逐级取数（dbs / tables / col
 - `level`，默认 `null`，`int`，范围 1~5：探测等级 1~5（越大越全也越慢）
 - `risk`，默认 `null`，`int`，范围 1~3：风险等级 1~3（3 会尝试 OR 型 payload）
 - `dbms`，默认 `''`，`str`：指定后端数据库（mysql / mssql / postgresql / oracle …）
-- `technique`，默认 `''`，`str`，可选 `B` / `E` / `U` / `S` / `T` / `Q`：注入技术：B/E/U/S/T/Q 可组合，如 BEU
+- `technique`，默认 `''`，`str`：注入技术：B/E/U/S/T/Q 可组合，如 BEU
 - `tamper`，默认 `''`，`str`：tamper 脚本（逗号分隔），先用 tamper_list 查名字
 - `threads`，默认 `null`，`int`，范围 1~10：并发线程 1~10
 - `http_timeout`，默认 `null`，`int`，范围 1~+∞：单请求超时（秒）
