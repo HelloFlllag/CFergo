@@ -227,17 +227,19 @@
     <div class="container split split-reverse">
       <div class="code-card">
         <div class="code-head">
-          <span>Docker Compose</span>
-          <button class="copy-btn" type="button" data-copy="docker compose up -d --build
-docker logs cfergo-mcp">复制</button>
+          <span>GHCR</span>
+          <button class="copy-btn" type="button" data-copy="docker pull ghcr.io/helloflllag/cfergo-mcp:latest
+docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
+  -v cfergo-data:/data ghcr.io/helloflllag/cfergo-mcp:latest">复制</button>
         </div>
-        <pre><code>docker compose up -d --build
-docker logs cfergo-mcp</code></pre>
+        <pre><code>docker pull ghcr.io/helloflllag/cfergo-mcp:latest
+docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
+  -v cfergo-data:/data ghcr.io/helloflllag/cfergo-mcp:latest</code></pre>
       </div>
       <div class="copy">
         <p class="eyebrow">Docker</p>
         <h2>一条命令启动全套服务</h2>
-        <p>镜像默认同时启动 MCP HTTP 服务（<code>8000</code>）和 Web 管理后台（<code>8080</code>）。首次启动会把管理员初始密码与 MCP 初始密钥打印到容器日志。</p>
+        <p>镜像已发布到 GHCR，可直接拉取；也支持 <code>docker compose up -d --build</code> 从源码构建。镜像默认同时启动 MCP HTTP 服务（<code>8000</code>）和 Web 管理后台（<code>8080</code>）。首次启动会把管理员初始密码与 MCP 初始密钥打印到容器日志。</p>
         <ul class="check-list">
           <li>Web 后台：密码登录，支持修改密码、管理 API 密钥、按工具组启停 MCP 接口</li>
           <li>密钥池变更后自动重启 MCP 子进程，新密钥立即生效</li>

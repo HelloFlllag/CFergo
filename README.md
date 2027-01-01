@@ -614,9 +614,17 @@ python main.py
 
 ### Docker 部署（MCP + Web 管理后台）
 
-仓库提供容器镜像，默认同时启动 MCP HTTP 服务（`8000`）和 Web 管理后台（`8080`）：
+仓库提供容器镜像，默认同时启动 MCP HTTP 服务（`8000`）和 Web 管理后台（`8080`）。
+镜像已发布到 GitHub Container Registry：`ghcr.io/helloflllag/cfergo-mcp:latest`
+（版本标签 `1.1.0`）。
 
 ```bash
+# 方式一：直接拉取已发布镜像
+docker pull ghcr.io/helloflllag/cfergo-mcp:latest
+docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
+  -v cfergo-data:/data --restart unless-stopped ghcr.io/helloflllag/cfergo-mcp:latest
+
+# 方式二：从源码构建
 docker compose up -d --build
 docker logs cfergo-mcp   # 首次启动日志中包含 Web 管理后台初始密码与 MCP 初始密钥
 ```

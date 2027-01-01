@@ -28,10 +28,15 @@
 ## 快速开始
 
 ```bash
-# 方式一：docker compose
+# 方式一：拉取已发布镜像
+docker pull ghcr.io/helloflllag/cfergo-mcp:latest
+docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
+  -v cfergo-data:/data --restart unless-stopped ghcr.io/helloflllag/cfergo-mcp:latest
+
+# 方式二：docker compose
 docker compose up -d --build
 
-# 方式二：手动构建并运行
+# 方式三：手动构建并运行
 docker build -f docker/Dockerfile -t cfergo-mcp:latest .
 docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
   -v cfergo-data:/data --restart unless-stopped cfergo-mcp:latest
