@@ -1,0 +1,36 @@
+# 更新日志
+
+本项目遵循语义化版本号（主版本.次版本.补丁版本）。
+
+## v1.0.1 — 2027-01-01 工程化迭代
+
+### 新增
+
+- 新增 GitHub Actions CI：Ubuntu / Windows + Python 3.12，执行 ruff、字节码编译、
+  版本一致性校验与带覆盖率门槛的完整测试。
+- 新增 `pyproject.toml`（ruff / pytest / coverage 配置）、`requirements-dev.txt`、
+  `.pre-commit-config.yaml` 与 `scripts/check_version.py`。
+- 关于页新增「版本更新」卡片：可保存 `version.json` 地址并在后台检查更新；
+  支持环境变量 `ZENRO_UPDATE_MANIFEST_URL` 覆盖，未配置时给出明确提示。
+- 新增更新检查器、代理池、RSA 攻击补充测试，测试总数提升至 176 项。
+- 新增 `THIRD_PARTY_NOTICES.md`、`mcp/plugins/README.md` 与 `version.json.example`。
+- 新增 `.gitattributes`，规范项目自有源码换行符。
+
+### 修复
+
+- 修复会话追踪裁剪边界在 Windows 粗粒度时钟下测试失败的问题。
+- 修复 `requirements.txt` 中不存在的包名 `qfluentwidgets`，改为
+  `PySide6-Fluent-Widgets`。
+- 修复 4 个 PyInstaller spec 引用不存在的 `lib/img` 数据路径的问题。
+- 统一 MCP 版本号与契约文档版本为 `1.0.1`，契约生成统一输出 LF。
+
+### 变更
+
+- `AGENT_READEME.md` 更名为 `AGENT_README.md`。
+- README 工具数量更新为 69，并补充开发、测试、发布、更新源与第三方许可说明。
+- 同步工作区中待办、SQL 格式化、品牌页、任务状态、MCP HTTP 鉴权与会话追踪等改动。
+- 清理 OneForAll 历史扫描产物、Python 缓存与重复字典副本。
+
+## v1.0.0 — 初始版本
+
+- 46 个 CTF 编解码 / 密码学 / Web 信息收集 / Misc 工具首次发布。
