@@ -17,6 +17,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def _safe_stdio() -> None:
+    """强制 stdout/stderr 使用 UTF-8，避免 Windows CI 默认 cp1252 编码报错。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def _read_version_from_py(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     match = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
@@ -65,6 +74,7 @@ def _check_manifest_version(expected: str) -> str:
 
 
 def main() -> int:
+    _safe_stdio()
     app_ver = _read_version_from_py(ROOT / "app" / "__init__.py")
     mcp_ver = _read_version_from_py(ROOT / "mcp" / "cfergo_mcp" / "__init__.py")
     vi_ver, vi_str = _read_version_info(ROOT / "version_info.txt")
