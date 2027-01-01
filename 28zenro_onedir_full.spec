@@ -74,6 +74,8 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=['static/favicon_256.ico'],
+    version='version_info.txt',
+    manifest='static/28zenro.manifest',
 )
 
 # --------------------------------------------------------------------------
@@ -155,6 +157,8 @@ exem = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=['static/favicon_256.ico'],
+    version='version_info.txt',
+    manifest='static/28zenro.manifest',
 )
 
 coll = COLLECT(

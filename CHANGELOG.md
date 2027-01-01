@@ -22,6 +22,9 @@
 - 修复 `requirements.txt` 中不存在的包名 `qfluentwidgets`，改为
   `PySide6-Fluent-Widgets`。
 - 修复 4 个 PyInstaller spec 引用不存在的 `lib/img` 数据路径的问题。
+- 打包产物统一嵌入 `static/favicon_256.ico`、`version_info.txt` 版本资源与
+  `static/28zenro.manifest` 清单；GUI 与 MCP 两个 exe 均带图标和版本信息。
+- 关于页与启动画面显示 `static/` 应用图标；`main.py` 图标查找优先使用现有 256 尺寸。
 - 统一 MCP 版本号与契约文档版本为 `1.0.1`，契约生成统一输出 LF。
 
 ### 变更

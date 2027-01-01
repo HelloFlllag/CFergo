@@ -21,8 +21,8 @@ from app.store import SettingsStore
 
 def _icon_path() -> Path | None:
     from lib.runtime_paths import find_resource
-    return find_resource("static/favicon.ico", "static/favicon_256.ico",
-                         "static/favicon_128.ico")
+    return find_resource("static/favicon_256.ico", "static/favicon_128.ico",
+                         "static/favicon.ico")
 
 
 def main() -> int:

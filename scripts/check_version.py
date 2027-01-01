@@ -48,6 +48,22 @@ def _check_spec_datas() -> list[str]:
     return problems
 
 
+def _check_manifest_version(expected: str) -> str:
+    """校验 Windows 应用清单版本号与项目版本一致（x.y.z.0）。"""
+    path = ROOT / "static" / "28zenro.manifest"
+    if not path.exists():
+        return ""
+    match = re.search(r'version="(\d+)\.(\d+)\.(\d+)\.(\d+)"',
+                      path.read_text(encoding="utf-8"))
+    if not match:
+        return "static/28zenro.manifest: 未找到 version 属性"
+    manifest_ver = ".".join(match.groups()[:3])
+    if manifest_ver != expected:
+        return (f"static/28zenro.manifest: 版本 {manifest_ver} "
+                f"与项目版本 {expected} 不一致")
+    return ""
+
+
 def main() -> int:
     app_ver = _read_version_from_py(ROOT / "app" / "__init__.py")
     mcp_ver = _read_version_from_py(ROOT / "mcp" / "28zenro_mcp" / "__init__.py")
@@ -78,8 +94,13 @@ def main() -> int:
         for problem in spec_problems:
             print(f"  {problem}")
         return 1
+    manifest_problem = _check_manifest_version(expected)
+    if manifest_problem:
+        print(manifest_problem)
+        return 1
     print(f"版本号一致：{expected}")
     print("打包配置 datas 路径检查通过")
+    print("Windows 应用清单版本检查通过")
     return 0
 
 

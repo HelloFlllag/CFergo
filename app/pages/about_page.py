@@ -52,14 +52,15 @@ CREDIT_PROJECTS: dict[str, tuple[str, str]] = {
 }
 
 
-def _asset_dir() -> Path:
-    """图片素材目录：开发态为项目 ``lib/img``，冻结态回退到打包数据根。"""
-    from lib.runtime_paths import resource
+def _app_icon_path() -> Path | None:
+    """应用图标（优先高分辨率 ico；缺失时由调用方降级为纯文字）。"""
+    from lib.runtime_paths import find_resource
 
-    return resource("lib", "img")
-
-
-_ASSET_DIR = _asset_dir()
+    return find_resource(
+        "static/favicon_256.ico",
+        "static/favicon_128.ico",
+        "static/favicon.ico",
+    )
 
 
 def circular_pixmap(source: Path | str, size: int) -> QPixmap | None:
@@ -167,7 +168,27 @@ class AboutPage(QWidget):
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(6)
 
-        layout.addWidget(self._heading("关于项目"))
+        header = QHBoxLayout()
+        header.setSpacing(10)
+        icon_path = _app_icon_path()
+        if icon_path is not None:
+            pm = QPixmap(str(icon_path))
+            if not pm.isNull():
+                icon_label = QLabel()
+                icon_label.setFixedSize(56, 56)
+                icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                icon_label.setPixmap(pm.scaled(
+                    56, 56,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation))
+                header.addWidget(icon_label)
+        title_col = QVBoxLayout()
+        title_col.setSpacing(2)
+        title_col.addWidget(self._heading("关于项目"))
+        title_col.addWidget(self._caption("28zenro · CTF 编解码 / 密码学工具箱"))
+        header.addLayout(title_col)
+        header.addStretch(1)
+        layout.addLayout(header)
         layout.addWidget(self._caption(
             "28zenro 是面向 CTF 比赛与日常安全测试的 Hello World 编解码 / "
             "密码学工具箱，把密码 Fuzz / Base / ROT / 哈希 / 进制 / 字符串处理 / "
