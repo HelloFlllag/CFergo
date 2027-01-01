@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFergo 详细文档（README）· CTF 编解码 / 密码学工具箱</title>
+<meta name="description" content="CFergo 详细文档：65 个工具的功能概览与清单、密码学 / Web 安全 / Misc 工具明细、工具风险分级、环境要求、安装与运行、Docker 与 Web 管理后台、MCP 服务（17 工具组 / 291 op）、目录结构、配置与已知限制。">
+<meta name="msvalidate.01" content="F7CA22EB1F8858D477DB4A4266AC983A">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="keywords" content="CFergo, 详细文档, README, CTF 工具箱, 密码学工具, Web 信息收集, MCP 服务, Docker, Web 管理后台">
+<meta name="author" content="HelloFlllag">
+<link rel="canonical" href="https://bots.lvlv.asia/readme/">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="CFergo">
+<meta property="og:title" content="CFergo 详细文档（README）">
+<meta property="og:description" content="65 个工具的完整清单与说明、MCP 服务（17 工具组 / 291 op）、Docker Web 管理后台、安装与运行、配置与已知限制。">
+<meta property="og:url" content="https://bots.lvlv.asia/readme/">
+<meta property="og:image" content="https://bots.lvlv.asia/assets/home-dark.png">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="readme.css">
+</head>
+<body class="docs-body">
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../" aria-label="CFergo 首页">
+      <img src="../assets/icon.png" width="32" height="32" alt="">
+      <span>CFergo</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="../#features">功能</a>
+      <a href="../#screenshots">截图</a>
+      <a href="../#mcp">MCP</a>
+      <a href="../#docker">Docker</a>
+      <a href="../#download">下载</a>
+      <a href="./" aria-current="page" class="active">详细文档</a>
+    </nav>
+  </div>
+</header>
+<div class="docs container">
+  <aside class="docs-side" aria-label="文档目录">
+    <p class="docs-side-title">文档目录</p>
+    <div class="toc">
+<ul>
+<li><a href="#_1">一、功能概览</a><ul>
+<li><a href="#65">工具清单（已实现 65 个工具）</a></li>
+<li><a href="#_2">密码学工具明细</a></li>
+<li><a href="#web">Web 安全工具明细</a></li>
+<li><a href="#misc">Misc 工具明细</a></li>
+<li><a href="#_3">工具风险分级</a></li>
+</ul>
+</li>
+<li><a href="#_4">二、环境要求</a></li>
+<li><a href="#_5">三、安装与运行</a><ul>
+<li><a href="#1">1. 安装依赖</a></li>
+<li><a href="#2-gui">2. 运行桌面 GUI</a></li>
+<li><a href="#3">3. 打包（可选）</a></li>
+<li><a href="#4-docker-mcp-web">4. Docker 部署（MCP + Web 管理后台）</a></li>
+<li><a href="#5-cli">5. 命令行调度入口（CLI）</a></li>
+<li><a href="#6">6. 配置与数据存储</a></li>
+</ul>
+</li>
+<li><a href="#_6">四、目录结构</a></li>
+<li><a href="#mcp-web">五、MCP 服务与 Web 管理后台</a><ul>
+<li><a href="#1-mcp-17-291-op">1. MCP 工具组（17 组 / 291 op）</a></li>
+<li><a href="#2-web">2. Web 管理后台</a></li>
+</ul>
+</li>
+<li><a href="#_7">六、密钥与配置说明</a></li>
+<li><a href="#_8">七、已知限制与安全说明</a></li>
+<li><a href="#_9">八、开发、测试与发布</a><ul>
+<li><a href="#_10">更新源配置</a></li>
+<li><a href="#_11">第三方插件与许可</a></li>
+</ul>
+</li>
+<li><a href="#_12">九、开源协议</a></li>
+<li><a href="#_13">十、贡献</a></li>
+</ul>
+</div>
+
+  </aside>
+  <main id="main" class="docs-main">
+    <article class="markdown-body">
+<h1 id="cfergo">CFergo</h1>
+<blockquote>
+<p>代码仓库：<a href="https://github.com/HelloFlllag/CFergo">https://github.com/HelloFlllag/CFergo</a></p>
+<p>项目主页：<a href="https://bots.lvlv.asia">https://bots.lvlv.asia</a></p>
+</blockquote>
+<p>Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到的编解码、哈希、国密、进制转换、
+字符串处理、古典密码、JWT、图片隐写、压缩包分析、Web 信息收集、局域网传输等
+<strong>65 个工具</strong>（含快捷访问、待办、MCP 服务等辅助入口）收进一个桌面程序，开箱即用、
+无需联网（仅 OCR / Web / 大模型类工具需要网络）。</p>
+<p>除桌面 GUI 外，还提供 <strong>CLI 调度入口</strong>、<strong>MCP streamable-http 服务（17 个工具组 / 291 个 op）</strong>
+与 <strong>Docker 容器 + Web 管理后台</strong>：同一套 <code>lib</code> 纯函数在 GUI / CLI / MCP 之间复用。</p>
+<hr />
+<h2 id="_1">一、功能概览</h2>
+<p>主窗口采用「左侧导航 + 右侧内容区」布局，侧边栏只保留<strong>三个工具入口</strong>
+（密码学 / Web 安全 / Misc）以及独立的快捷访问、Payload、MCP 服务、关于、设置；
+具体工具在入口内用顶部 chips 切换（chips 自动换行），不再一个工具占一条导航。</p>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>首页</strong></td>
+<td>功能统计卡、全部工具网格（按细分分类）、最近操作与快捷入口；点卡片自动跳到所属入口并选中该工具</td>
+</tr>
+<tr>
+<td><strong>密码学</strong></td>
+<td>密码 Fuzz、编解码（Base / ROT）、哈希（含 MD5 / SHA1 / SHA256 爆破与长度扩展）、国密（SM2 / SM3 / SM4）、进制互转、字符串工具、字符加解密、JWT 工具、RSA 攻击</td>
+</tr>
+<tr>
+<td><strong>Web 安全</strong></td>
+<td>Web Fuzz、JSFinder、指纹探测、DNS / 子域名 / 历史收录、参数爆破、主机探针、源码泄露、目录扫描、端口爆破、MySQL 弱口令审计、多地 Ping、微信凭证校验、SSTI 子类枚举、SQL 注入 Payload、攻击面测绘、漏洞扫描编排器、WAF 识别、OSS 桶探测、弱口令检测</td>
+</tr>
+<tr>
+<td><strong>Misc</strong></td>
+<td>工具箱（图片 / 压缩包 / 文件 Hex / 时间戳 / 文件哈希 / 思维导图 / Markdown 编辑）、番茄时钟、待办、局域网传输</td>
+</tr>
+<tr>
+<td><strong>Payload</strong></td>
+<td>Java / PHP / Python payload 的存储、编译与运行，SQLite 记录历史</td>
+</tr>
+<tr>
+<td><strong>MCP 服务</strong></td>
+<td>管理 CFergo MCP HTTP 服务：启动 / 停止 / 重启、状态检测、实时日志、活跃连接、调用轨迹与鉴权密钥池</td>
+</tr>
+<tr>
+<td><strong>快捷访问</strong></td>
+<td>链接收藏夹：自定义分组、图标 + 标题网格、自动抓取网站 favicon，点击用系统默认浏览器打开</td>
+</tr>
+<tr>
+<td><strong>关于 / 设置</strong></td>
+<td>版本更新、代理池（Web 工具代理池）、大模型配置（OpenAI 兼容）、外观与主题</td>
+</tr>
+</tbody>
+</table>
+<p><strong>项目截图</strong></p>
+<p><strong>首页（深色主题）</strong></p>
+<p><img alt="首页（深色）" src="../assets/home-dark.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Web 工具（深色）</th>
+<th>Web 工具（浅色）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Web 工具（深色）" src="../assets/web-tools-dark.png" /></td>
+<td><img alt="Web 工具（浅色）" src="../assets/web-tools-light.png" /></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>工具箱（深色）</th>
+<th>工具箱（浅色）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="工具箱（深色）" src="../assets/misc-tools-dark.png" /></td>
+<td><img alt="工具箱（浅色）" src="../assets/misc-tools-light.png" /></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Docker 容器与 Web 管理后台（v1.1.0+）</strong></p>
+<p>容器默认开启 MCP HTTP 服务与 Web 管理后台，可在浏览器中管理 MCP 接口、API 密钥、
+管理员密码、自定义头像，并查看 MCP 调用轨迹。
+界面按 Apple 人机界面指南（HIG）风格设计，随系统自动切换浅色 / 深色外观。</p>
+<table>
+<thead>
+<tr>
+<th>登录页</th>
+<th>概览（浅色）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Web 管理后台登录页" src="../assets/webui-login.png" /></td>
+<td><img alt="Web 管理后台概览" src="../assets/webui-dashboard.png" /></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>概览（深色）</th>
+<th>API 密钥</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="Web 管理后台概览（深色）" src="../assets/webui-dashboard-dark.png" /></td>
+<td><img alt="API 密钥管理" src="../assets/webui-keys.png" /></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>MCP 接口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img alt="MCP 接口管理" src="../assets/webui-tools.png" /></td>
+</tr>
+</tbody>
+</table>
+<h3 id="65">工具清单（已实现 65 个工具）</h3>
+<p>按侧边栏入口与分类统计：</p>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>分类</th>
+<th>数量</th>
+<th>工具</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>密码学</td>
+<td>Fuzz</td>
+<td>1</td>
+<td>密码 Fuzz</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>编解码</td>
+<td>3</td>
+<td>ROT13、ROT47、baseX 工具</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>哈希</td>
+<td>5</td>
+<td>哈希工具、MD5 爆破、SHA1 爆破、SHA256 爆破、哈希长度扩展攻击</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>国密</td>
+<td>1</td>
+<td>国密工具（SM2 / SM3 / SM4）</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>进制互转</td>
+<td>1</td>
+<td>进制互转（2 / 8 / 10 / 16）</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>字符串工具</td>
+<td>15</td>
+<td>URL 编码、ASCII 转换、实体编码、esolang、大小写转换、文本字数统计、文本对比器、文本去重排序、去重统计、JSON 工具、SQL 格式化、字符串逆序、字符串重复、Leet 变换、小写转大写</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>字符加解密</td>
+<td>3</td>
+<td>凯撒密码、猪圈密码、摩斯密码</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>JWT</td>
+<td>1</td>
+<td>JWT 工具（解析 / 校验 / 创建 / 修改重签）</td>
+</tr>
+<tr>
+<td>密码学</td>
+<td>RSA 攻击</td>
+<td>1</td>
+<td>RSA 攻击（分解 / 私钥恢复 / 共模、低指数、Wiener、广播等）</td>
+</tr>
+<tr>
+<td>Web 安全</td>
+<td>Web 信息收集</td>
+<td>21</td>
+<td>Web Fuzz、JSFinder、指纹探测、DNS 解析、域名解析历史、字典子域名爆破、参数爆破、主机探针、源码泄露、目录扫描、端口爆破、MySQL 弱口令审计、多地 Ping、微信凭证校验、SSTI 子类枚举、SQL 注入 Payload、攻击面测绘、漏洞扫描编排器、WAF 识别、OSS 桶探测、弱口令检测</td>
+</tr>
+<tr>
+<td>Misc</td>
+<td>工具箱</td>
+<td>7</td>
+<td>图片工具、压缩包工具、文件 Hex 互转、时间戳转换、文件哈希分析、思维导图、Markdown 编辑</td>
+</tr>
+<tr>
+<td>Misc</td>
+<td>效率工具</td>
+<td>2</td>
+<td>番茄时钟、待办</td>
+</tr>
+<tr>
+<td>Misc</td>
+<td>局域网传输</td>
+<td>1</td>
+<td>局域网传输</td>
+</tr>
+<tr>
+<td>Payload</td>
+<td>Payload</td>
+<td>1</td>
+<td>Payload 管理器</td>
+</tr>
+<tr>
+<td>MCP 服务</td>
+<td>MCP 服务</td>
+<td>1</td>
+<td>MCP 服务管理</td>
+</tr>
+<tr>
+<td>快捷访问</td>
+<td>快捷访问</td>
+<td>1</td>
+<td>快捷访问</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_2">密码学工具明细</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>密码 Fuzz</strong></td>
+<td>输入密文 + 已知 key + 偏移量，一次跑完全部可解密算法，按可读性从高到低排序</td>
+</tr>
+<tr>
+<td><strong>ROT13 / ROT47</strong></td>
+<td>英文字母 13 位循环移位 / ASCII 33~126 可见字符 47 位循环移位，加解密同一套逻辑</td>
+</tr>
+<tr>
+<td><strong>baseX 工具</strong></td>
+<td>11 个子标签：Base64 / URLSafe / Base32 / Base16 / Base58 / Base62 / Base85（b85 / a85）/ Base91 / Base92 / UUencode / XXencode</td>
+</tr>
+<tr>
+<td><strong>哈希工具</strong></td>
+<td>MD5 / SHA1 / SHA256 / SHA512 / SHA3-256 标签页切换，输出十六进制小写摘要</td>
+</tr>
+<tr>
+<td><strong>MD5 / SHA1 / SHA256 爆破</strong></td>
+<td>排列枚举（长度范围 + 字符集）与字典爆破，支持前后缀预测，多进程枚举 + 多线程验证，可随时停止</td>
+</tr>
+<tr>
+<td><strong>哈希长度扩展攻击</strong></td>
+<td>md5 / sha1 / sha256 的 <code>H(secret‖data)</code> MAC 伪造（纯 Python 实现）</td>
+</tr>
+<tr>
+<td><strong>国密工具</strong></td>
+<td>SM3 摘要（文本 / 十六进制）、SM4（ECB / CBC + PKCS7 + 随机密钥）、SM2（密钥对生成、加解密 C1C3C2 / C1C2C3、签名验签），纯 Python 实现，无第三方依赖</td>
+</tr>
+<tr>
+<td><strong>进制互转</strong></td>
+<td>2 / 8 / 10 / 16 两两互转；容错首尾空白、数字内部空格 / 下划线 / 冒号 / 连字符、正负号、与所选源进制一致时才剥离的 <code>0b</code> / <code>0o</code> / <code>0x</code> 前缀</td>
+</tr>
+<tr>
+<td><strong>URL 编码工具</strong></td>
+<td>URL 编码 / URL 全编码（含英文）/ URL 解码，标签页切换</td>
+</tr>
+<tr>
+<td><strong>ASCII 转换工具</strong></td>
+<td>字符串转 ASCII（十进制码点）/ ASCII 转字符串（十进制 / 0x），标签页切换</td>
+</tr>
+<tr>
+<td><strong>实体编码工具</strong></td>
+<td>HTML 实体 / Unicode 转义 / Quoted-printable / GBK·UTF-16 互转（均可编码 / 解码）</td>
+</tr>
+<tr>
+<td><strong>esolang 工具</strong></td>
+<td>Brainfuck / Ook! / jother 执行器 + JSFuck 编码 / 解码</td>
+</tr>
+<tr>
+<td><strong>文本工具</strong></td>
+<td>大写转小写、小写转大写、文本字数统计、文本对比器（红 / 绿 / 黄语义高亮、相似度）、文本去重排序（行 / 词 / 字符粒度，保持原序或升序 / 降序）、去重统计、字符串逆序、字符串重复、Leet 变换</td>
+</tr>
+<tr>
+<td><strong>JSON 工具</strong></td>
+<td>解析 / 格式化（2 / 4 空格）/ 压缩 / 结构报告（根类型、深度、重复键、访问路径）/ 键值行编辑构建器</td>
+</tr>
+<tr>
+<td><strong>SQL 格式化</strong></td>
+<td>SQL 语句格式化 / 压缩：关键字大写、子句换行、括号对齐，字符串 / 注释整体保留</td>
+</tr>
+<tr>
+<td><strong>凯撒 / 猪圈 / 摩斯密码</strong></td>
+<td>凯撒位移 0~25；猪圈符号表 U+2340~U+2359；摩斯电码字母 / 数字 / 常用标点，解码兼容 <code>\|</code> 与 Unicode 圆点 / 长横线</td>
+</tr>
+<tr>
+<td><strong>JWT 工具</strong></td>
+<td>解析 / 校验、创建、修改重签；支持 HS256/384/512、RS256/384/512、ES256/384/512 与 <code>none</code>；ECDSA 自动完成 DER ↔ 裸 <code>R‖S</code> 转换</td>
+</tr>
+<tr>
+<td><strong>RSA 攻击</strong></td>
+<td>大整数分解（试除 / Fermat / Pollard rho / p-1）、由 ed 恢复 pq、共模攻击、低指数攻击、Wiener、Håstad 广播、基础大数运算</td>
+</tr>
+</tbody>
+</table>
+<h4 id="fuzz">密码 Fuzz 约定（新增工具必须遵守）</h4>
+<p>Fuzz 的目标列表<strong>不是写死的</strong>，而是从注册表里自动推导：</p>
+<table>
+<thead>
+<tr>
+<th>工具形态</th>
+<th>要做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>双向工具（有 <code>dec</code>，加解密互逆）</td>
+<td><strong>什么都不用做</strong>，<code>ToolSpec.fuzz_participates</code> 会自动把它算进去</td>
+</tr>
+<tr>
+<td>单向解码器（只有 <code>enc</code> 语义，如 URL 解码）</td>
+<td>传 <code>fuzz=fuzz_decoder(函数)</code> 显式声明</td>
+</tr>
+<tr>
+<td>参数复杂、需要自定义遍历</td>
+<td>传 <code>fuzz=自定义函数(ctx) -&gt; [(标签, 输出), ...]</code></td>
+</tr>
+<tr>
+<td>明确不该参与（如 Fuzz 入口本身、哈希这类不可逆算法）</td>
+<td>传 <code>fuzzable=False</code></td>
+</tr>
+</tbody>
+</table>
+<p>约定落在 <code>lib/cipher_fuzz.py</code>（<code>FuzzContext</code> / <code>fuzz_decoder</code> / <code>run</code>）与
+<code>app/registry.py</code>（<code>ToolSpec.fuzz</code> / <code>fuzzable</code> / <code>fuzz_targets()</code>）里。</p>
+<h3 id="web">Web 安全工具明细</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Web Fuzz</strong></td>
+<td>输入 URL 一次抓全：基本信息、安全响应头、页面内容、技术栈指纹、同页链接 / 脚本 / 邮箱 / 手机号 / IP / 子域名、robots.txt 与 sitemap.xml，可合并导出 txt</td>
+</tr>
+<tr>
+<td><strong>JSFinder</strong></td>
+<td>抓取页面与全部 <code>&lt;script&gt;</code>，用 LinkFinder 正则提取同主域 URL 与子域名；支持深度模式（最多 50 个链接）</td>
+</tr>
+<tr>
+<td><strong>指纹探测</strong></td>
+<td>兼容 observer_ward / FingerprintHub 的 YAML 指纹规则：关键词、正则、favicon（mmh3 + md5），支持版本提取与自定义规则目录</td>
+</tr>
+<tr>
+<td><strong>DNS 解析 / 域名解析历史 / 字典子域名爆破</strong></td>
+<td>A / AAAA / CNAME 记录交叉校准；hackertarget 历史收录查询；字典逐个拼主域名做 DNS A 查询（速率限制 + 代理开关）</td>
+</tr>
+<tr>
+<td><strong>参数爆破</strong></td>
+<td>自动发现 URL 接受的 HTTP 参数名（GET / POST / JSON / XML，整合 Arjun 引擎）</td>
+</tr>
+<tr>
+<td><strong>主机探针</strong></td>
+<td>CIDR 网段多线程 Web 主机发现（状态码 / Web 容器 / 标题 / 最终 URL），可选中止、导出 CSV</td>
+</tr>
+<tr>
+<td><strong>源码泄露</strong></td>
+<td>域名自动检测 <code>/.git/</code>、<code>/.svn/</code>、<code>/.DS_Store</code> 与敏感文件清单（<code>.swp</code> / <code>.bak</code> / <code>.env</code> 等）并还原源码；未命中可转目录扫描</td>
+</tr>
+<tr>
+<td><strong>目录扫描</strong></td>
+<td>字典逐条探测隐藏路径：软 404 过滤、限速防 WAF、请求头可用 <code>dict/Contents/http_headers.json</code> 自定义</td>
+</tr>
+<tr>
+<td><strong>端口爆破</strong></td>
+<td>走代理池扫端口，封禁即换代理；内置端口字典（常见端口 178 条 / 1-1024 全量 1157 条 / 高危端口 79 条）、自定义字典、手动范围；含假代理否定测试</td>
+</tr>
+<tr>
+<td><strong>MySQL 弱口令审计</strong></td>
+<td>合规分流：内网 IP 完整弱口令爆破，公网 / 域名仅纯被动指纹；纯标准库手写协议，支持 <code>mysql_native_password</code> 与 <code>caching_sha2_password</code></td>
+</tr>
+<tr>
+<td><strong>多地 Ping</strong></td>
+<td>接口盒子（apihz.cn）免费 API 多节点 ICMP Ping：地区、解析 IP、延迟、线路、状态</td>
+</tr>
+<tr>
+<td><strong>微信凭证校验</strong></td>
+<td>校验公众号 AppID / AppSecret 是否有效，支持单组与批量</td>
+</tr>
+<tr>
+<td><strong>SSTI 子类枚举</strong></td>
+<td>遍历 <code>object.__subclasses__()</code> 检查 <code>__init__.__globals__</code> 中的 <code>os</code> / <code>system</code> / <code>popen</code> / <code>eval</code>，给出利用 payload</td>
+</tr>
+<tr>
+<td><strong>SQL 注入 Payload</strong></td>
+<td>参考 sqlmap 生成逻辑：布尔 / 报错 / 时间盲注、UNION、堆叠 payload，多 DBMS 闭合边界 × tamper 绕过链</td>
+</tr>
+<tr>
+<td><strong>攻击面测绘</strong></td>
+<td>一键全链路编排：子域名 → 端口 → 指纹 → WAF → 目录 → 源码泄露 → 参数 → OSS 桶，逐步汇总成报告</td>
+</tr>
+<tr>
+<td><strong>漏洞扫描编排器</strong></td>
+<td>内置检测器（安全响应头等）+ Nuclei 模板兼容层统一编排，直接跑 Nuclei YAML 模板，输出统一 JSON / txt / Markdown 报告</td>
+</tr>
+<tr>
+<td><strong>WAF 识别</strong></td>
+<td>对比正常与攻击特征请求的差异，识别 Cloudflare / 宝塔 / 安全狗 / ModSecurity / D 盾 / 云锁 / 阿里云盾 / 创宇盾等，并给出绕过建议</td>
+</tr>
+<tr>
+<td><strong>OSS 桶探测</strong></td>
+<td>检测阿里云 OSS / 腾讯 COS / AWS S3 桶的公开读与可列举（ListBucket）越权，只做匿名只读探测</td>
+</tr>
+<tr>
+<td><strong>弱口令检测</strong></td>
+<td>Redis / FTP 弱口令爆破 + SSH banner 指纹（内网爆破、公网仅指纹，合规授权）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="misc">Misc 工具明细</h3>
+<table>
+<thead>
+<tr>
+<th>工具</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>图片工具</strong></td>
+<td>添加可见水印（位置 / 字号 / RGBA / 字体 / 四角 / 平铺）、LSB 隐写嵌入与提取、图片 ↔ Base64、OCR 文字识别（OpenAI 兼容多模态接口）</td>
+</tr>
+<tr>
+<td><strong>压缩包工具</strong></td>
+<td>ZIP 伪加密识别修复、CRC32 碰撞（≤6 字节小文件枚举还原明文）、字典爆破（内置字典 + 0~N 位数字 + 自定义字典）</td>
+</tr>
+<tr>
+<td><strong>文件 Hex 互转</strong></td>
+<td>文件 ↔ 十六进制互转，自定义分隔符 / 前缀，hex 编辑器风格三栏视图</td>
+</tr>
+<tr>
+<td><strong>时间戳转换</strong></td>
+<td>时间戳 ↔ 日期时间互转，秒 / 毫秒 / 微秒 / 纳秒自动识别，本地 / UTC 双时区</td>
+</tr>
+<tr>
+<td><strong>文件哈希分析</strong></td>
+<td>文件 MD5 / SHA1 / SHA256 / SHA512 / SHA3-256 / CRC32 一键计算，大文件流式读取</td>
+</tr>
+<tr>
+<td><strong>思维导图</strong></td>
+<td>输入 Mermaid 语法实时渲染思维导图，支持导出 SVG / PNG</td>
+</tr>
+<tr>
+<td><strong>Markdown 编辑</strong></td>
+<td>编辑 Markdown 源码实时渲染，支持导出 HTML / PDF / Word</td>
+</tr>
+<tr>
+<td><strong>番茄时钟 / 待办</strong></td>
+<td>专注 / 休息循环计时与系统通知；待办事项增删、分组、时间定义、完成状态、Markdown 内容</td>
+</tr>
+<tr>
+<td><strong>局域网传输</strong></td>
+<td>本机开 HTTP 共享，4 位数字密码进频道（连续输错 5 次锁定 5 分钟，会话 2 小时过期）；也能加入他人的频道互传文件</td>
+</tr>
+<tr>
+<td><strong>Payload 管理器</strong></td>
+<td>Java / PHP / Python payload 的存储、编译与运行，自定义解释器位置，SQLite 记录历史</td>
+</tr>
+<tr>
+<td><strong>MCP 服务</strong></td>
+<td>管理 CFergo MCP HTTP 服务：启动 / 停止 / 重启、状态检测、实时日志、活跃连接、调用轨迹与鉴权密钥池</td>
+</tr>
+<tr>
+<td><strong>快捷访问</strong></td>
+<td>自定义链接分组，图标 + 标题网格，自动抓取网站 favicon，点击用系统浏览器打开</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>另有一套<strong>全局代理池</strong>（设置页「Web 工具代理池」）：从免费代理源拉取并验证代理，
+启用后 Web Fuzz / JSFinder / 主机探针 / 源码泄露 / 目录爆破等 Web 工具的请求统一经代理转发，
+使用前会自动检测代理是否可用，池空时回退直连。<strong>新增 Web 工具必须遵守此约定</strong>：
+所有需要发 HTTP 请求的 Web 工具，都必须经 <code>lib.proxy_pool.make_session()</code>（或 <code>apply_proxy()</code>）
+创建会话；内置浏览器是唯一例外（它走自己的 QtWebEngine 网络栈）。</p>
+</blockquote>
+<h3 id="_3">工具风险分级</h3>
+<p>MCP 契约（<code>mcp/cfergo_mcp/contract.py</code>）为每个 op 标注风险等级，GUI 管理页与
+<code>cn_help</code> 统一展示：</p>
+<table>
+<thead>
+<tr>
+<th>等级</th>
+<th>含义</th>
+<th>本项目处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>safe</code></td>
+<td>纯计算</td>
+<td>可直接调用</td>
+</tr>
+<tr>
+<td><code>read</code></td>
+<td>只读文件</td>
+<td>可直接调用，只读取</td>
+</tr>
+<tr>
+<td><code>write</code></td>
+<td>写文件</td>
+<td>会在 <code>meta.risk</code> 中标注，注意输出路径</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td>发起网络请求</td>
+<td>走全局代理池（可用时），注意目标授权</td>
+</tr>
+<tr>
+<td><code>intrusive</code></td>
+<td>主动探测 / 爆破</td>
+<td>仅限已授权目标</td>
+</tr>
+<tr>
+<td><code>long</code></td>
+<td>可能长时间运行</td>
+<td>支持停止 / 取消，注意超时</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_4">二、环境要求</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>版本 / 路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作系统</td>
+<td>Windows 10 / 11（桌面 GUI）；Linux 容器（MCP + Web 管理后台）</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.12（容器镜像 <code>python:3.12-slim</code>）</td>
+</tr>
+<tr>
+<td>GUI 依赖</td>
+<td><code>PySide6</code>、<code>PySide6-Fluent-Widgets</code>、<code>Pillow</code>、<code>requests</code>、<code>beautifulsoup4</code>、<code>cryptography</code></td>
+</tr>
+<tr>
+<td>MCP / Web 依赖</td>
+<td><code>mcp&gt;=1.27,&lt;2</code>、<code>uvicorn</code>、<code>Starlette</code>（随 mcp 依赖）、<code>PyYAML</code>、<code>mmh3</code></td>
+</tr>
+<tr>
+<td>可选组件</td>
+<td>本地大模型（OpenAI 兼容接口 / Ollama，见设置 <code>llm</code> 节）、Nuclei 模板与外部二进制、第三方插件（sqlmap / OneForAll / trufflehog 等）</td>
+</tr>
+<tr>
+<td>打包</td>
+<td><code>PyInstaller</code>（<code>CFergo.spec</code>，单文件 <code>dist/CFergo.exe</code>）</td>
+</tr>
+<tr>
+<td>开发 / 测试</td>
+<td><code>requirements-dev.txt</code>（pytest、ruff、coverage、pre-commit）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_5">三、安装与运行</h2>
+<h3 id="1">1. 安装依赖</h3>
+<pre><code class="language-bash">pip install PySide6 PySide6-Fluent-Widgets Pillow requests beautifulsoup4 cryptography
+</code></pre>
+<h3 id="2-gui">2. 运行桌面 GUI</h3>
+<pre><code class="language-bash">python main.py
+</code></pre>
+<h3 id="3">3. 打包（可选）</h3>
+<pre><code class="language-bash">pyinstaller CFergo.spec --noconfirm
+</code></pre>
+<p>产物为单文件 <code>dist/CFergo.exe</code>，图标与内置字典随包分发。</p>
+<h3 id="4-docker-mcp-web">4. Docker 部署（MCP + Web 管理后台）</h3>
+<p>仓库提供容器镜像，默认同时启动 MCP HTTP 服务（<code>8000</code>）和 Web 管理后台（<code>8080</code>）。
+镜像已发布到 GitHub Container Registry：<code>ghcr.io/helloflllag/cfergo-mcp:latest</code>
+（版本标签 <code>1.1.0</code>）。</p>
+<pre><code class="language-bash"># 方式一：直接拉取已发布镜像
+docker pull ghcr.io/helloflllag/cfergo-mcp:latest
+docker run -d --name cfergo-mcp -p 8000:8000 -p 8080:8080 \
+  -v cfergo-data:/data --restart unless-stopped ghcr.io/helloflllag/cfergo-mcp:latest
+
+# 方式二：从源码构建
+docker compose up -d --build
+docker logs cfergo-mcp   # 首次启动日志中包含 Web 管理后台初始密码与 MCP 初始密钥
+</code></pre>
+<ul>
+<li><strong>MCP 接口</strong>：<code>http://&lt;主机&gt;:8000/mcp</code>（streamable-http，Bearer 鉴权），默认注册
+  17 个工具组 / 291 个 op，支持 <code>cn_help</code> 发现与健康检查。</li>
+<li><strong>Web 后台</strong>：<code>http://&lt;主机&gt;:8080/</code>，用户名 <code>admin</code>，初始密码随机生成并打印在容器日志中。</li>
+<li><strong>账号设置</strong>：登录后点击左下角（窄屏为右上角）头像，弹出居中的账号表单：
+  可自定义头像（PNG / JPG / WebP / GIF，自动裁剪为 256×256），或校验当前密码后修改
+  管理员密码（修改后全部会话失效）；密码仅保存 PBKDF2-SHA256 摘要与随机盐，不保存明文。</li>
+<li><strong>记住我</strong>：登录页勾选「记住我 30 天」后签发 HS256 JWT Cookie（HttpOnly +
+  SameSite=Lax，30 天有效），登出或修改密码后立即失效。</li>
+<li><strong>调用轨迹</strong>：Web 后台「调用轨迹」页对接 MCP 的 <code>GET /__traces</code>（Bearer 鉴权），
+  展示调用者汇总与每次工具调用的参数摘要、成败、耗时，支持按 session / 工具 / op / 结果筛选。</li>
+<li><strong>API 密钥</strong>：在后台查看 / 自动生成 / 自定义 / 删除密钥池，至少保留一把；
+  变更后 MCP 子进程自动重启，新密钥立即生效、被删密钥立即失效。</li>
+<li><strong>MCP 接口管理</strong>：按工具组勾选启用或禁用（对应 <code>mcp_server.disabled_groups</code>），
+  <code>cn_help</code> 恒启用；保存后自动重启 MCP 生效。</li>
+<li><strong>持久化</strong>：配置与密钥保存在容器 <code>/data</code> 卷（<code>/data/CFergo/config.json</code>）。</li>
+<li><strong>HTTP 请求器</strong>：桌面 UI 已移除；底层 <code>lib.http_requester</code> 与 MCP 的 <code>cn_requester</code> 保留。</li>
+<li>截图见上方「Docker 容器与 Web 管理后台」；详细说明、构建参数与安全注意事项见
+  <a href="https://github.com/HelloFlllag/CFergo/blob/main/docker/README.md">docker/README.md</a>。</li>
+</ul>
+<h3 id="5-cli">5. 命令行调度入口（CLI）</h3>
+<p>除桌面 GUI 外，还提供 <code>cli.py</code> 命令行入口，可把 Web 类工具以命令行方式拉起来跑、
+返回结果，用于脚本化、批量处理与 CI 集成（无需安装 PySide6）：</p>
+<pre><code class="language-bash">python cli.py list                          # 列出全部工具（标注 CLI 可用 / 仅 GUI）
+python cli.py webfuzz https://example.com   # Web Fuzz（加 --robots 等开关）
+python cli.py dns example.com               # DNS 解析
+python cli.py fingerprint https://x.com     # 指纹探测
+python cli.py portscan 1.2.3.4 --ports 1-1024
+python cli.py ... --json                    # 输出结构化 JSON（供脚本 / Agent 消费）
+python cli.py ... --config &lt;path&gt;           # 指定 config.json（默认用户数据目录）
+</code></pre>
+<p>CLI 与 GUI 共用同一套 <code>lib</code> 纯函数与全局代理池配置（<code>config.json</code>），行为一致。
+每个子命令名与 GUI 工具 id 一一对应，可用 <code>python cli.py &lt;子命令&gt; --help</code> 查看参数。
+当前已接入的 Web 工具：<code>webfuzz</code> / <code>jsfinder</code> / <code>fingerprint</code> / <code>dns</code> / <code>subdomain</code> /
+<code>hostsearch</code> / <code>httpscan</code> / <code>dirscan</code> / <code>leakscan</code> / <code>paramfuzz</code> / <code>portscan</code> /
+<code>ssti</code> / <code>wechat</code> / <code>ping</code>。</p>
+<h3 id="6">6. 配置与数据存储</h3>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>配置文件</td>
+<td><code>%APPDATA%\CFergo\config.json</code>（Windows）；Linux 容器内为 <code>/data/CFergo/config.json</code></td>
+</tr>
+<tr>
+<td>输出目录</td>
+<td>默认应用根目录下 <code>output/</code>（可在设置中自定义；Web 工具按类型分目录归档）</td>
+</tr>
+<tr>
+<td>图标缓存</td>
+<td>配置目录（与 <code>config.json</code> 同级）</td>
+</tr>
+<tr>
+<td>内置字典</td>
+<td><code>dict/</code>（Contents / Ports / fingerprints / 分词字典 / <code>rockyou.txt</code> 等）</td>
+</tr>
+<tr>
+<td>Payload 历史</td>
+<td>SQLite（由 Payload 管理器维护）</td>
+</tr>
+</tbody>
+</table>
+<p><code>config.json</code> 的常用节：</p>
+<table>
+<thead>
+<tr>
+<th>节</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mcp_server</code></td>
+<td>MCP 监听地址 / 端口、<code>auth_tokens</code> 密钥池、<code>disabled_groups</code> 禁用工具组</td>
+</tr>
+<tr>
+<td><code>webui</code></td>
+<td>Web 管理后台管理员密码摘要（PBKDF2）、<code>jwt_secret</code>、自定义头像 <code>avatar</code></td>
+</tr>
+<tr>
+<td><code>proxy_pool</code></td>
+<td>Web 工具代理池：优先协议、验证超时、缓存代理、免费代理源</td>
+</tr>
+<tr>
+<td><code>llm</code></td>
+<td>OpenAI 兼容大模型服务：<code>base_url</code>、<code>api_key</code>、对话 / 嵌入 / OCR / 多模态模型、超时、自定义请求头</td>
+</tr>
+<tr>
+<td><code>cipher_fuzz</code> / <code>md5_crash</code> / <code>watermark</code> / <code>zip_crack</code> / <code>lan_share</code></td>
+<td>各工具默认参数</td>
+</tr>
+<tr>
+<td><code>leak_scan</code> / <code>port_scan</code> / <code>mysql_brute</code> / <code>ping_probe</code> / <code>wechat_check</code> / <code>ssti_finder</code> / <code>web_fuzz</code> / <code>dns_tool</code> / <code>subdomain_brute</code> / <code>param_fuzz</code> / <code>dir_scan</code></td>
+<td>Web 工具默认参数（线程 / 超时 / 字典 / Header 等）</td>
+</tr>
+<tr>
+<td><code>payload_compiler</code> / <code>quick_access</code> / <code>todo</code> / <code>notifications</code> / <code>donate</code></td>
+<td>Payload 解释器、快捷访问链接、待办、通知与打赏配置</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>首次启动自动生成 <code>config.json</code>；配置写入后即时生效并持久化。</p>
+</blockquote>
+<hr />
+<h2 id="_6">四、目录结构</h2>
+<pre><code>CFergo/
+├─ main.py                 # 桌面 GUI 入口
+├─ cli.py                  # 命令行调度入口（无需 PySide6）
+├─ mcp_server.py           # MCP 服务入口（stdio / streamable-http）
+├─ app/                    # 桌面 GUI：主窗口、注册表、页面
+│  ├─ registry.py          #   工具注册表（ToolSpec / 分类 / 参数 / Fuzz 约定）
+│  ├─ store.py             #   配置读写（config.json 默认值与深合并）
+│  └─ pages/               #   各工具页面（密码学 / Web / Misc / MCP 管理 …）
+├─ lib/                    # 纯 Python 工具内核（GUI / CLI / MCP 共用）
+│  ├─ *_codec.py           #   编解码 / 哈希 / 国密 / 字符类算法
+│  ├─ rsa_attack.py        #   RSA 攻击
+│  ├─ web_fuzz.py / jsfinder.py / fingerprint.py / leak_scan.py / dir_scan.py / port_scan.py …  # Web 工具
+│  ├─ proxy_pool.py        #   全局代理池（make_session / apply_proxy）
+│  ├─ http_requester.py    #   HTTP 请求器底层
+│  └─ lan_share.py         #   局域网传输
+├─ mcp/                    # MCP 服务端与契约
+│  ├─ cfergo_mcp/          #   FastMCP 应用：ops 工具组、auth、call_tracker、session_tracker、envelope …
+│  ├─ CONTRACT.md          #   MCP 契约文档（工具组 / op / 参数 / 风险）
+│  ├─ README.md            #   MCP 使用说明
+│  ├─ tests/               #   MCP 侧单元测试
+│  └─ plugins/             #   第三方插件（sqlmap / OneForAll / trufflehog 等）
+├─ docker/                 # Docker 镜像与 Web 管理后台
+│  ├─ Dockerfile
+│  ├─ requirements.txt
+│  ├─ webui/server.py      #   Web 管理后台（Starlette）
+│  ├─ webui/static/        #   admin.css / admin.js
+│  └─ README.md
+├─ dict/                   # 内置字典与指纹规则
+├─ docs/                   # 截图与文档（screenshots / 说明）
+├─ scripts/                # 版本校验、IndexNow 提交等脚本
+├─ site/                   # 项目宣传页（bots.lvlv.asia）
+├─ static/                 # 图标与静态资源
+├─ tests/                  # 主项目单元测试
+├─ requirements*.txt / pyproject.toml / version.json / version_info.txt
+└─ CFergo.spec             # PyInstaller 打包配置
+</code></pre>
+<hr />
+<h2 id="mcp-web">五、MCP 服务与 Web 管理后台</h2>
+<h3 id="1-mcp-17-291-op">1. MCP 工具组（17 组 / 291 op）</h3>
+<table>
+<thead>
+<tr>
+<th>工具组</th>
+<th>说明</th>
+<th>op 数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cn_help</code></td>
+<td>元工具：工具发现、契约查询、自检（<code>list</code> / <code>help</code> / <code>audit</code> / <code>version</code> / <code>export</code> / <code>health</code> / <code>traces</code>）</td>
+<td>8</td>
+</tr>
+<tr>
+<td><code>cn_codec</code></td>
+<td>编解码 / 进制 / 深奥语言</td>
+<td>69</td>
+</tr>
+<tr>
+<td><code>cn_data</code></td>
+<td>JSON、文件 ↔ 十六进制、文本对比去重</td>
+<td>17</td>
+</tr>
+<tr>
+<td><code>cn_crypto</code></td>
+<td>哈希 / 国密 / RSA / JWT / 密码识别</td>
+<td>64</td>
+</tr>
+<tr>
+<td><code>cn_image</code></td>
+<td>图片：Base64 / LSB 隐写 / 可见水印</td>
+<td>14</td>
+</tr>
+<tr>
+<td><code>cn_web</code></td>
+<td>Web Fuzz / JSFinder / 指纹 / 收录 / 网段 / DNS</td>
+<td>22</td>
+</tr>
+<tr>
+<td><code>cn_requester</code></td>
+<td>HTTP 请求器（Burp 风格常量 / 循环模式）</td>
+<td>9</td>
+</tr>
+<tr>
+<td><code>cn_scan</code></td>
+<td>目录 / 端口 / 参数 / 源码泄露 / 多地 Ping</td>
+<td>13</td>
+</tr>
+<tr>
+<td><code>cn_attack</code></td>
+<td>SSTI / MySQL / 微信凭证 / 压缩包 / 哈希爆破</td>
+<td>24</td>
+</tr>
+<tr>
+<td><code>cn_llm</code></td>
+<td>大模型：对话 / 向量 / OCR（OpenAI 兼容接口）</td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>cn_misc</code></td>
+<td>番茄钟 / 代理池 / 局域网共享客户端</td>
+<td>22</td>
+</tr>
+<tr>
+<td><code>cn_plugin</code></td>
+<td>第三方插件发现 / 体检 / 受控直调</td>
+<td>5</td>
+</tr>
+<tr>
+<td><code>cn_sqlmap</code></td>
+<td>sqlmap 封装（SQL 注入检测与取数）</td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>cn_trufflehog</code></td>
+<td>TruffleHog 封装（密钥 / 凭证泄露扫描）</td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>cn_oneforall</code></td>
+<td>OneForAll 封装（子域名收集）</td>
+<td>4</td>
+</tr>
+<tr>
+<td><code>cn_flaskcookie</code></td>
+<td>Flask Session Cookie 解码 / 签发</td>
+<td>3</td>
+</tr>
+<tr>
+<td><code>cn_filesensor</code></td>
+<td>FileSensor 封装（敏感文件探测）</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>HTTP 端点</strong>：<code>/mcp</code>（streamable-http，Bearer 鉴权）、<code>/__health</code>（健康信息）、
+  <code>/__sessions</code>（活跃连接）、<code>/__traces</code>（调用轨迹只读端点，受 Bearer 鉴权保护）。</li>
+<li><strong>调用轨迹</strong>：进程内 <code>call_tracker</code> 保留最近 2000 条调用（调用者 session / 客户端 / UA、
+  工具、op、脱敏裁剪后的参数、成败与耗时），可通过 <code>cn_help(op="traces")</code>、
+  <code>GET /__traces</code> 或 Web 后台「调用轨迹」页查询。</li>
+<li><strong>鉴权</strong>：密钥池在 <code>config.json</code> 的 <code>mcp_server.auth_tokens</code> 中维护；非回环监听且无密钥时拒绝启动。</li>
+<li>桌面端「MCP 服务」页可启动 / 停止 / 重启服务、查看状态与日志、活跃连接、调用轨迹与密钥池。</li>
+</ul>
+<h3 id="2-web">2. Web 管理后台</h3>
+<table>
+<thead>
+<tr>
+<th>页面</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>登录</td>
+<td>管理员密码登录；勾选「记住我 30 天」签发 HS256 JWT Cookie（HttpOnly + SameSite=Lax），登出或改密后失效；连续 5 次密码错误锁定该 IP 30 秒</td>
+</tr>
+<tr>
+<td>概览</td>
+<td>MCP 运行状态、接口地址、健康信息、活跃连接、调用轨迹入口、重启 MCP 服务</td>
+</tr>
+<tr>
+<td>API 密钥</td>
+<td>查看 / 自动生成 / 自定义 / 删除密钥池；变更后 MCP 子进程自动重启</td>
+</tr>
+<tr>
+<td>MCP 接口</td>
+<td>按工具组勾选启用 / 禁用（<code>mcp_server.disabled_groups</code>），<code>cn_help</code> 恒启用；保存后自动重启 MCP</td>
+</tr>
+<tr>
+<td>调用轨迹</td>
+<td>对接 MCP <code>/__traces</code>：调用者汇总 + 调用明细（工具 / op / 参数 / 成败 / 耗时），支持筛选与 5 秒自动刷新</td>
+</tr>
+<tr>
+<td>账号弹窗</td>
+<td>点击头像弹出居中表单：自定义头像（PNG / JPG / WebP / GIF，自动裁剪 256×256）+ 修改管理员密码（PBKDF2-SHA256 摘要与随机盐，不保存明文）</td>
+</tr>
+</tbody>
+</table>
+<p>登录会话 Cookie 为 <code>HttpOnly</code> + <code>SameSite=Lax</code>，有效期 12 小时；「记住我」JWT 有效期 30 天。
+<code>GET /api/status</code> 与 <code>GET /api/traces</code> 返回 JSON（需登录）。</p>
+<hr />
+<h2 id="_7">六、密钥与配置说明</h2>
+<ul>
+<li><strong>MCP API 密钥</strong>：<code>mcp_server.auth_tokens</code> 为明文密钥池（建议至少保留一把），
+  每个请求携带 <code>Authorization: Bearer &lt;密钥&gt;</code>；命中池中任意一把即可访问。</li>
+<li><strong>Web 管理员密码</strong>：仅保存 PBKDF2-SHA256 摘要 + 随机盐（600,000 次迭代），
+  可通过 <code>CFERGO_UI_PASSWORD</code> 环境变量重置。</li>
+<li><strong>记住我 JWT</strong>：签名密钥持久化在 <code>webui.jwt_secret</code>；令牌包含 <code>sub</code> / <code>iat</code> / <code>exp</code> /
+  <code>jti</code> / <code>pwf</code>（密码指纹）与 <code>iss</code>，改密后自动失效；登出时吊销 <code>jti</code>。</li>
+<li><strong>自定义头像</strong>：以 data URL 保存到 <code>webui.avatar</code>（PNG / JPG / WebP / GIF，≤512 KB）。</li>
+<li><strong>代理池</strong>：<code>proxy_pool</code> 节；启用后 Web 工具统一经 <code>lib.proxy_pool.make_session()</code> 走代理。</li>
+<li><strong>大模型</strong>：<code>llm</code> 节（OpenAI 兼容 <code>base_url</code> / <code>api_key</code> / 模型名 / 超时 / 自定义请求头），
+  用于 OCR、识图、对话等；未配置时相关工具给出提示。</li>
+</ul>
+<hr />
+<h2 id="_8">七、已知限制与安全说明</h2>
+<ul>
+<li>本工具面向 <strong>CTF 竞赛、授权安全测试与教学研究</strong>，请勿用于未授权的攻击行为；</li>
+<li>MD5 爆破、压缩包密码爆破、主机探针、隐写分析、端口 / 目录 / 参数爆破、弱口令审计、
+  SQL 注入 Payload 等属于敏感能力，请在<strong>合法授权</strong>范围内使用；公网目标仅提供被动指纹，
+  内网目标才允许爆破（MySQL / Redis / FTP / SSH 均按此合规边界）；</li>
+<li>免费代理源不稳定、失效快属正常现象；池内可用数偏少时可在设置页「获取并检测代理」
+  重新拉取，或填手动代理；</li>
+<li>仅 OCR / Web / 大模型类工具需要网络，其余工具可完全离线使用；</li>
+<li>第三方插件（<code>mcp/plugins/</code> 下的 sqlmap、OneForAll、trufflehog、FileSensor 等）为独立开源项目，
+  风险等级标为 <code>intrusive</code> / <code>network</code> / <code>long</code>，<strong>仅可用于已授权目标</strong>；
+  TruffleHog 扫描结果可能含真实密钥，注意外泄；</li>
+<li>本软件按「现状」提供，不附带任何明示或暗示的担保；作者<strong>不对任何非法使用本工具的行为
+  承担任何责任</strong>，因不当使用造成的直接或间接损失与法律责任均由使用者自行承担；</li>
+<li>使用即表示你已阅读并同意本声明，以及根目录 <code>LICENSE</code> 文件中的全部条款。</li>
+</ul>
+<hr />
+<h2 id="_9">八、开发、测试与发布</h2>
+<p>安装开发依赖（含 GUI、MCP 与测试工具）：</p>
+<pre><code class="language-bash">python -m pip install -r requirements-dev.txt
+</code></pre>
+<p>常用命令：</p>
+<pre><code class="language-bash">python -m pytest --cov --cov-report=term-missing   # 主项目 + MCP 测试与覆盖率
+python -m ruff check app lib cli.py main.py mcp/cfergo_mcp tests mcp/tests
+python -m compileall -q app lib cli.py main.py mcp/cfergo_mcp
+python scripts/check_version.py                     # 校验各处版本号一致
+</code></pre>
+<p>CI 配置见 <code>.github/workflows/ci.yml</code>，在 Ubuntu / Windows 的 Python 3.12 上运行上述检查。
+提交前也可启用 <code>pre-commit install</code>，自动执行 ruff 与换行 / 大文件检查。</p>
+<h3 id="_10">更新源配置</h3>
+<p>自动更新使用 <code>version.json</code> 清单（模板见 <code>version.json.example</code>）。
+默认指向仓库 <code>main</code> 分支的 <code>version.json</code>
+（<code>https://raw.githubusercontent.com/HelloFlllag/CFergo/main/version.json</code>）。
+可在「关于 → 版本更新」中修改清单地址，或通过环境变量
+<code>CFERGO_UPDATE_MANIFEST_URL</code> 指定。</p>
+<h3 id="_11">第三方插件与许可</h3>
+<p><code>mcp/plugins/</code> 下的 sqlmap、OneForAll、trufflehog 等为独立开源项目，
+许可证与分发注意事项见 <code>THIRD_PARTY_NOTICES.md</code> 和 <code>mcp/plugins/README.md</code>。</p>
+<hr />
+<h2 id="_12">九、开源协议</h2>
+<p>本项目<strong>代码</strong>基于 <strong>Apache License 2.0</strong> 开源：可自由使用、修改、分发（含商业用途），
+但需保留版权与许可证声明；专利授权与免责条款详见根目录 <code>LICENSE</code> 文件。</p>
+<blockquote>
+<p><strong>版权 / 署名标识</strong>：本项目版权归属项目作者。二次创作 / 衍生作品须保留原项目版权与许可证声明，详情见根目录 <code>LICENSE</code> 文件。</p>
+</blockquote>
+<hr />
+<h2 id="_13">十、贡献</h2>
+<p>欢迎参与本项目！无论是报告问题、提出建议还是提交代码，你的参与都很有价值。</p>
+<ul>
+<li><strong>报告 Bug / 提出建议</strong>：请前往仓库的 <a href="https://github.com/HelloFlllag/CFergo/issues">Issues</a> 页面，选择对应的模板
+  （Bug 报告 / 功能请求 / 提问 / 安全漏洞），填写清楚问题描述、复现步骤、
+  版本号与系统环境，方便快速定位与处理。</li>
+<li><strong>提交代码</strong>：请先 <a href="https://github.com/HelloFlllag/CFergo">Fork 仓库</a>，在独立分支上开发，并遵循根目录的
+  <code>.github/pull_request_template.md</code> 说明（包含变更类型、关联 Issue、测试情况等）；
+  提交前请运行 <code>python -m pytest</code>、<code>python -m ruff check ...</code> 与
+  <code>python mcp/server.py --selftest</code> 确认无回归。</li>
+<li><strong>安全漏洞</strong>：涉及安全问题的报告请使用「安全漏洞」模板，避免在公开 issue 中
+  直接披露可被利用的细节。</li>
+</ul>
+<blockquote>
+<p>更多约定请参考仓库中的 issue / PR 模板（<code>.github/</code> 目录）。</p>
+</blockquote>
+    </article>
+  </main>
+</div>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p><strong>CFergo</strong> · CTF 编解码 / 密码学工具箱</p>
+    <p class="footer-links">
+      <a href="../">项目主页</a>
+      <a href="https://github.com/HelloFlllag/CFergo" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/HelloFlllag/CFergo/issues" target="_blank" rel="noopener">Issues</a>
+      <a href="https://github.com/HelloFlllag/CFergo/releases" target="_blank" rel="noopener">Releases</a>
+    </p>
+    <p class="footer-note">Apache License 2.0 · 仅用于 CTF 竞赛、授权安全测试与教学研究</p>
+  </div>
+</footer>
+<script src="../app.js"></script>
+<script src="readme.js"></script>
+</body>
+</html>
