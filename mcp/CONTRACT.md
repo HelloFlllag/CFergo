@@ -1,4 +1,4 @@
-# 28zenro MCP 方法契约（v1.0.0）
+# 28zenro MCP 方法契约（v1.0.1）
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `28zenro_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 

@@ -1,6 +1,6 @@
 {
   "server": "28zenro-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "project_root": "D:\\Code\\pythonCode\\CTFcrypto",
   "conventions": {
     "signature": "cn_<group>(op: str, params: dict | None = None) -> dict",

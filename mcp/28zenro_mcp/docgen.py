@@ -117,7 +117,7 @@ def export_json(groups: Iterable[Group], path: str | Path) -> Path:
         target = PROJECT_ROOT / target
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(contract_json(groups), ensure_ascii=False, indent=2),
-                      encoding="utf-8")
+                      encoding="utf-8", newline="\n")
     return target
 
 
@@ -465,5 +465,5 @@ def write_contract(groups: Iterable[Group], path: str | Path) -> Path:
     if not target.is_absolute():
         target = PROJECT_ROOT / "mcp" / target
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_contract(list(groups)), encoding="utf-8")
+    target.write_text(render_contract(list(groups)), encoding="utf-8", newline="\n")
     return target

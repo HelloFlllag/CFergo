@@ -94,7 +94,9 @@ def record(session_id: str | None, client: str, user_agent: str) -> None:
 def _prune_locked() -> None:
     """淘汰已过期的会话（调用方需已持有 ``_lock``）。"""
     cutoff = _now() - _IDLE_TTL
-    for sid in [sid for sid, s in _sessions.items() if s.last_seen < cutoff]:
+    # 使用 ``<=`` 而不是 ``<``：TTL 为 0 时应立即过期，且 Windows 上
+    # time.time() 精度约 15ms，同一时钟刻度内 ``last_seen == cutoff``。
+    for sid in [sid for sid, s in _sessions.items() if s.last_seen <= cutoff]:
         _sessions.pop(sid, None)
         _disconnecting.discard(sid)
 
