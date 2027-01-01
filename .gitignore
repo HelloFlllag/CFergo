@@ -89,3 +89,6 @@ dict/nuclei-templates/official/nuclei-templates-main/http/technologies/wordpress
 
 # ---- 本地 git 历史备份（勿提交）----
 .git_backup_old/
+
+# ---- 本地 AI 技能目录 ----
+.agents/
