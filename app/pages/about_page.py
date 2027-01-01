@@ -172,15 +172,12 @@ class AboutPage(QWidget):
         header.setSpacing(10)
         icon_path = _app_icon_path()
         if icon_path is not None:
-            pm = QPixmap(str(icon_path))
-            if not pm.isNull():
+            pm = circular_pixmap(icon_path, 56)
+            if pm is not None:
                 icon_label = QLabel()
                 icon_label.setFixedSize(56, 56)
                 icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                icon_label.setPixmap(pm.scaled(
-                    56, 56,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation))
+                icon_label.setPixmap(pm)
                 header.addWidget(icon_label)
         title_col = QVBoxLayout()
         title_col.setSpacing(2)

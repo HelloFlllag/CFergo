@@ -6,7 +6,8 @@
 - 全屏（覆盖父窗）无边框弹窗，四周为半透明遮罩，点击遮罩（空白处）即关闭；
 - 按 ``Esc`` 也可关闭；
 - 中心卡片内并排展示「微信」与「支付宝」两张收款码，图片缺失时降级为文字；
-- 二维码素材取自 ``static/qcor``（开发态项目根，冻结态 data_root 下），
+- 二维码素材取自 ``static/IMG_2470.JPG``（微信）与
+  ``static/IMG_2471.JPG``（支付宝），原图等比展示；
   已在打包 spec 的 ``datas`` 中随包分发。
 """
 
@@ -30,11 +31,11 @@ from lib.runtime_paths import resource
 #: 打赏标语
 SLOGAN = "如果觉得还不错，打赏一下吧，愿上帝保佑你，阿门(´▽`ʃ♡ƪ)"
 #: 微信收款码路径
-WECHAT_QR = resource("static", "qcor", "wechar.JPG")
+WECHAT_QR = resource("static", "IMG_2470.JPG")
 #: 支付宝收款码路径
-ALIPAY_QR = resource("static", "qcor", "alipay.JPG")
-#: 二维码展示尺寸（像素）
-QR_SIZE = 220
+ALIPAY_QR = resource("static", "IMG_2471.JPG")
+#: 二维码展示高度（像素，按原图比例缩放）
+QR_SIZE = 340
 
 
 def _qr_label(path: Path, title: str, subtitle: str) -> QWidget:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from functools import partial
 
-from PySide6.QtGui import QCursor
+from PySide6.QtGui import QCursor, QPixmap
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from qfluentwidgets import (
@@ -228,6 +228,8 @@ class MainWindow(FluentWindow):
 
     # ------------------------------------------------------------- 导航
     def _build_navigation(self) -> None:
+        from lib.runtime_paths import find_resource
+
         nav = self.navigationInterface
         nav.setExpandWidth(220)
 
@@ -237,10 +239,16 @@ class MainWindow(FluentWindow):
         nav.setReturnButtonVisible(False)
         nav.setCollapsible(False)
 
-        # 侧边栏顶部 header：头像 + 昵称占位卡片，撑出与首个列表项的视觉间距
+        # 侧边栏顶部 header：圆形应用图标 + 产品名，撑出与首个列表项的视觉间距
+        avatar_path = find_resource(
+            "static/favicon_256.ico",
+            "static/favicon_128.ico",
+            "static/favicon.ico",
+        )
+        avatar_pm = QPixmap(str(avatar_path)) if avatar_path is not None else None
         nav.addWidget(
             "authorHeader",
-            NavigationAvatarWidget("28zenro"),
+            NavigationAvatarWidget("28zenro", avatar_pm),
             onClick=lambda: self.switchTo(self.about_page),
         )
 

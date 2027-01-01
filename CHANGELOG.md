@@ -15,6 +15,8 @@
 - 新增更新检查器、代理池、RSA 攻击补充测试，测试总数提升至 176 项。
 - 新增 `THIRD_PARTY_NOTICES.md`、`mcp/plugins/README.md` 与 `version.json.example`。
 - 新增 `.gitattributes`，规范项目自有源码换行符。
+- 打赏弹窗与关于页改用 `static/IMG_2470.JPG`（微信）与
+  `static/IMG_2471.JPG`（支付宝）两张原图，等比展示。
 
 ### 修复
 
@@ -25,6 +27,7 @@
 - 打包产物统一嵌入 `static/favicon_256.ico`、`version_info.txt` 版本资源与
   `static/28zenro.manifest` 清单；GUI 与 MCP 两个 exe 均带图标和版本信息。
 - 关于页与启动画面显示 `static/` 应用图标；`main.py` 图标查找优先使用现有 256 尺寸。
+- 关于页、启动画面与侧边栏 header 的产品名旁均使用圆形应用图标。
 - 统一 MCP 版本号与契约文档版本为 `1.0.1`，契约生成统一输出 LF。
 
 ### 变更

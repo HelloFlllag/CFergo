@@ -9,7 +9,6 @@ from PySide6.QtCore import (
     Qt,
     QTimer,
 )
-from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLabel,
@@ -82,7 +81,8 @@ class SplashScreen(QWidget):
         box.setSpacing(10)
         box.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        # 应用图标（static/favicon_*.ico，缺失时自动省略）
+        # 圆形应用图标（static/favicon_*.ico，缺失时自动省略）
+        from app.pages.about_page import circular_pixmap
         from lib.runtime_paths import find_resource
         icon_path = find_resource(
             "static/favicon_128.ico",
@@ -90,14 +90,11 @@ class SplashScreen(QWidget):
             "static/favicon.ico",
         )
         if icon_path is not None:
-            pm = QPixmap(str(icon_path))
-            if not pm.isNull():
+            pm = circular_pixmap(icon_path, 64)
+            if pm is not None:
                 icon = QLabel()
                 icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                icon.setPixmap(pm.scaled(
-                    64, 64,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation))
+                icon.setPixmap(pm)
                 box.addWidget(icon)
 
         # 名称
