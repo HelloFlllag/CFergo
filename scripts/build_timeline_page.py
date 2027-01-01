@@ -82,8 +82,17 @@ PAGE = """<!doctype html>
 {items}
   </ol>
 </main>
+<section class="comments container" id="comments" aria-labelledby="comments-title">
+  <header class="comments-head">
+    <h2 id="comments-title">评论</h2>
+    <p class="comments-sub">欢迎交流想法、反馈问题或分享使用体验（由 Twikoo 提供）。</p>
+  </header>
+  <div id="tcomment"></div>
+</section>
 {footer}
 <script src="../app.js"></script>
+<script src="../assets/twikoo.min.js"></script>
+<script src="../assets/comments.js"></script>
 </body>
 </html>
 """
