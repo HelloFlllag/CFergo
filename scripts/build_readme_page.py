@@ -19,7 +19,7 @@ README = ROOT / "README.md"
 HEADER = """<header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../" aria-label="CFergo 首页">
-      <img src="../assets/icon.png" width="32" height="32" alt="">
+      <img src="../assets/icon.svg" width="32" height="32" alt="">
       <span>CFergo</span>
     </a>
     <nav class="nav" aria-label="主导航">
@@ -78,7 +78,9 @@ PAGE = """<!doctype html>
 <meta property="og:description" content="65 个工具的完整清单与说明、MCP 服务（17 工具组 / 291 op）、Docker Web 管理后台、安装与运行、配置与已知限制。">
 <meta property="og:url" content="https://bots.lvlv.asia/readme/">
 <meta property="og:image" content="https://bots.lvlv.asia/assets/home-dark.png">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg?v=20270101d">
 <link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
 <link rel="stylesheet" href="../styles.css?v=20270101b">
 <link rel="stylesheet" href="readme.css?v=20270101c">

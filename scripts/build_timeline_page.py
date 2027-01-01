@@ -16,7 +16,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 HEADER = """<header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="../" aria-label="CFergo 首页">
-      <img src="../assets/icon.png" width="32" height="32" alt="">
+      <img src="../assets/icon.svg" width="32" height="32" alt="">
       <span>CFergo</span>
     </a>
     <nav class="nav" aria-label="主导航">
@@ -73,7 +73,9 @@ PAGE = """<!doctype html>
 <meta property="og:title" content="CFergo 时间线 · 版本更新日志">
 <meta property="og:description" content="CFergo 版本时间线：v1.0.0 → v1.0.1 → 项目更名 → v1.1.0 → 未发布。">
 <meta property="og:url" content="https://bots.lvlv.asia/timeline/">
+<link rel="icon" type="image/svg+xml" href="../assets/icon.svg?v=20270101d">
 <link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script src="../assets/theme.js"></script>
 <link rel="stylesheet" href="../styles.css?v=20270101b">
 <link rel="stylesheet" href="timeline.css?v=20270101b">
