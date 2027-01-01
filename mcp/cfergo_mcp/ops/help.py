@@ -15,7 +15,7 @@ import platform
 import sys
 from typing import Any
 
-from ..contract import Ctx, Group, audit, custom_op, flag, txt
+from ..contract import Ctx, Group, anyp, audit, custom_op, flag, num, txt
 from ..envelope import to_jsonable
 
 _TOOL = "cn_help"
@@ -187,6 +187,40 @@ def _health(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
         return {"ok": False, "error": f"health 不可用：{exc}"}
 
 
+def _traces(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
+    """查询调用轨迹：谁（调用者）在何时调用了什么、结果如何。"""
+    try:
+        from .. import call_tracker
+    except Exception:  # pragma: no cover - 模块缺失时降级
+        return {"transport": "unknown", "total": 0, "returned": 0,
+                "traces": [], "callers": [],
+                "note": "调用轨迹不可用（模块缺失）。"}
+    raw_ok = a.get("ok")
+    ok: bool | None
+    if isinstance(raw_ok, bool):
+        ok = raw_ok
+    elif isinstance(raw_ok, str):
+        text = raw_ok.strip().lower()
+        if text in ("true", "1", "yes", "y", "on"):
+            ok = True
+        elif text in ("false", "0", "no", "n", "off"):
+            ok = False
+        else:
+            ok = None
+    else:
+        ok = None
+    return call_tracker.snapshot(
+        limit=int(a["limit"] or 50),
+        session_id=str(a["session_id"] or ""),
+        tool=str(a["tool"] or ""),
+        op=str(a["op"] or ""),
+        ok=ok,
+        since_seq=int(a["since_seq"] or 0),
+        offset=int(a["offset"] or 0),
+        with_params=bool(a["with_params"]),
+    )
+
+
 OPS = [
     custom_op("list", _list, "列出全部工具与 op 名称（工具发现入口）。",
               [flag("with_params", default=False,
@@ -217,6 +251,23 @@ OPS = [
               "活跃连接数、启动时长与导入错误。",
               [], returns="dict：{ok, service, version, transport, tool_count, op_count, ...}",
               risk="safe", module=_TOOL),
+    custom_op("traces", _traces,
+              "查询调用轨迹（调用者 / 工具 / op / 参数摘要 / 成败 / 耗时），"
+              "支持按 session_id、tool、op、ok 过滤与 since_seq 增量拉取。",
+              [num("limit", default=50, desc="最多返回最近多少条（1-500）",
+                   minimum=1, maximum=500),
+               txt("session_id", desc="只查看某个调用者会话（HTTP 的 session_id，或 stdio）"),
+               txt("tool", desc="只查看某个工具，如 cn_codec"),
+               txt("op", desc="只查看某个 op，如 base64_encrypt"),
+               anyp("ok", desc="按成败过滤：true / false，留空表示全部"),
+               num("since_seq", desc="只返回 seq 大于该值的记录（增量拉取）",
+                   minimum=0),
+               num("offset", desc="跳过最近多少条（分页）", minimum=0),
+               flag("with_params", default=True,
+                    desc="是否返回参数摘要（已脱敏）")],
+              returns="dict：{transport, total, returned, offset, limit, latest_seq, "
+                      "next_offset, traces: [...], callers: [...]}",
+              risk="safe", module=_TOOL),
 ]
 
 
@@ -225,7 +276,8 @@ GROUP = Group(
     title="元工具：发现 / 契约 / 自检",
     summary=("工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、"
              "audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、"
-             "sessions（活跃连接查询）、health（服务健康状态）。"),
+             "sessions（活跃连接查询）、health（服务健康状态）、"
+             "traces（调用者调用轨迹查询）。"),
     ops=OPS,
     guide="任何不确定 op 名或参数时，先调 cn_help(op=\"list\")，再 cn_help(op=\"help\")。",
 )

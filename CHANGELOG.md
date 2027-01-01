@@ -4,7 +4,28 @@
 
 ## 未发布
 
+### 新增
+
+- MCP 调用轨迹：新增进程内 `call_tracker`（最近 2000 条，参数脱敏并裁剪），
+  记录每次工具调用的调用者（session / 客户端 / UA）、工具、op、参数摘要、
+  成败与耗时；新增只读端点 `GET /__traces`（受 Bearer 鉴权保护）与
+  `cn_help(op="traces")` 查询 op，桌面端 MCP 服务页同步展示调用轨迹。
+- Web 管理后台新增「调用轨迹」页（`/traces`）与 `GET /api/traces`，
+  对接 MCP 的 `/__traces`：展示调用者汇总、调用明细与参数，可按
+  session_id / 工具 / op / 结果筛选，支持 5 秒自动刷新。
+- Web 管理后台登录页新增「记住我 30 天」：勾选后签发 HS256 JWT Cookie
+  （`cfergo_ui_remember`，HttpOnly + SameSite=Lax，30 天有效，签名密钥持久化
+  在 `webui.jwt_secret`），会话 Cookie 过期后仍可免登录；登出或修改密码后立即失效。
+- Web 管理后台支持自定义头像：点击头像打开居中账号弹窗，选择图片后前端自动裁剪
+  缩放为 256×256（PNG / JPG / WebP / GIF，≤512 KB）并以 data URL 保存到
+  `webui.avatar`，未设置时回退为用户名首字母。
+
 ### 变更
+
+- Web 管理后台移除侧边栏「修改密码」页面与导航入口：点击头像（窄屏为右上角头像）
+  弹出居中的账号设置表单（自定义头像 + 修改管理员密码），旧 `/security` 路径
+  重定向回首页；修改密码成功后仍注销全部会话并要求重新登录。
+- 同步更新 `docker/README.md`、`README.md`、MCP 契约文档与 `CHANGELOG`。
 
 - Web 管理后台按 Apple HIG 风格重新设计，支持跟随系统切换浅色 / 深色外观，
   窄屏下侧边栏转为底部标签栏；移除侧边栏 `brand-logo`。

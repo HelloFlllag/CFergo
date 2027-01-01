@@ -174,6 +174,34 @@ class McpServerPage(QWidget):
         self.sessions_table.verticalHeader().setDefaultSectionSize(24)
         layout.addWidget(self.sessions_table, 1)
 
+        # -- 调用轨迹 --
+        traces_label = QLabel("调用轨迹（最近 50 次工具调用）")
+        traces_label.setObjectName("section")
+        layout.addWidget(traces_label)
+        self.traces_summary = QLabel("服务未启动，暂无调用轨迹。")
+        self.traces_summary.setObjectName("caption")
+        self.traces_summary.setWordWrap(True)
+        layout.addWidget(self.traces_summary)
+        self.traces_table = QTableWidget(0, 7)
+        self.traces_table.setHorizontalHeaderLabels(
+            ("时间", "调用者", "工具", "op", "结果", "耗时(ms)", "参数摘要"))
+        self.traces_table.verticalHeader().setVisible(False)
+        self.traces_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows)
+        self.traces_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        theader = self.traces_table.horizontalHeader()
+        theader.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.traces_table.setColumnWidth(0, 140)
+        self.traces_table.setColumnWidth(1, 170)
+        self.traces_table.setColumnWidth(2, 100)
+        self.traces_table.setColumnWidth(3, 140)
+        self.traces_table.setColumnWidth(4, 120)
+        self.traces_table.setColumnWidth(5, 80)
+        theader.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self.traces_table.verticalHeader().setDefaultSectionSize(24)
+        layout.addWidget(self.traces_table, 1)
+
         # -- 鉴权密钥池 --
         auth_label = QLabel("鉴权密钥池（Bearer Token · 命中任意一把即通过）")
         auth_label.setObjectName("section")
@@ -599,6 +627,7 @@ class McpServerPage(QWidget):
         self.restart_btn.setEnabled(managed)
 
         self._refresh_sessions(listening, service_ok)
+        self._refresh_traces(listening, service_ok)
 
     def _refresh_sessions(self, listening: bool, service_ok: bool = True) -> None:
         """刷新「活跃连接」面板（仅 HTTP 模式；stdio / 未监听时显示提示）。"""
@@ -654,6 +683,62 @@ class McpServerPage(QWidget):
             btn.setEnabled(not bool(s.get("disconnecting")))
             btn.clicked.connect(lambda _c=False, s_id=sid: self._disconnect(s_id))
             self.sessions_table.setCellWidget(row, 4, btn)
+
+    def _refresh_traces(self, listening: bool, service_ok: bool = True) -> None:
+        """刷新「调用轨迹」面板（HTTP 模式；stdio 无 HTTP 端点）。"""
+        if not listening:
+            self.traces_summary.setText("服务未启动，暂无调用轨迹。")
+            self.traces_table.setRowCount(0)
+            return
+        if not service_ok:
+            self.traces_summary.setText(
+                "端口上的服务不是 CFergo MCP 或健康检查失败，无法读取调用轨迹。")
+            self.traces_table.setRowCount(0)
+            return
+        if self._manager.running:
+            host, port = self._manager.host, self._manager.port
+        else:
+            host, port = self._host(), self._port()
+        data = msc.fetch_traces(host, port, limit=50)
+        if data is None:
+            self.traces_summary.setText(
+                "无法获取调用轨迹（服务可能为旧版本，不支持 /__traces 端点）。")
+            self.traces_table.setRowCount(0)
+            return
+        traces = data.get("traces", [])
+        total = data.get("total", len(traces))
+        self.traces_summary.setText(
+            f"最近 {len(traces)} 条 / 共 {total} 条调用记录"
+            f"（transport: {data.get('transport', '?')}）。")
+        self.traces_table.setRowCount(len(traces))
+        for row, t in enumerate(traces):
+            ok = bool(t.get("ok"))
+            params = t.get("params")
+            try:
+                import json
+                params_text = json.dumps(params, ensure_ascii=False) if params else ""
+            except (TypeError, ValueError):
+                params_text = str(params)
+            if len(params_text) > 160:
+                params_text = params_text[:160] + "…"
+            caller = t.get("caller") or {}
+            caller_text = str(t.get("caller_id") or caller.get("session_id") or "")
+            client_name = str(caller.get("client_name") or "")
+            if client_name:
+                caller_text = f"{caller_text} ({client_name})"
+            values = (
+                str(t.get("time") or ""),
+                caller_text,
+                str(t.get("tool") or ""),
+                str(t.get("op") or ""),
+                "成功" if ok else f"失败（{t.get('error_code') or '?'}）",
+                f"{float(t.get('elapsed_ms') or 0):.1f}",
+                params_text,
+            )
+            for col, val in enumerate(values):
+                item = QTableWidgetItem(val)
+                item.setToolTip(val)
+                self.traces_table.setItem(row, col, item)
 
     def _disconnect(self, session_id: str) -> None:
         """踢除单个连接。"""

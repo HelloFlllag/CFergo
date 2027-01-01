@@ -2,7 +2,7 @@
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
-工具组 17 个，op 合计 290 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
+工具组 17 个，op 合计 291 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
 ## 1. 调用约定
 
@@ -141,7 +141,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 ### cn_help —— 元工具：发现 / 契约 / 自检
 
-工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）。
+工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）、traces（调用者调用轨迹查询）。
 
 > 任何不确定 op 名或参数时，先调 cn_help(op="list")，再 cn_help(op="help")。
 
@@ -154,6 +154,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 | `export` | — | dict：{server, conventions, tools: [...]} | `safe` |
 | `sessions` | — | dict：{transport, count, sessions: [...]} | `safe` |
 | `health` | — | dict：{ok, service, version, transport, tool_count, op_count, ...} | `safe` |
+| `traces` | `limit`, `session_id`, `tool`, `op`, `ok`, `since_seq`, `offset`, `with_params` | dict：{transport, total, returned, offset, limit, latest_seq, next_offset, traces: [...], callers: [...]} | `safe` |
 
 <details><summary>参数详情</summary>
 
@@ -192,6 +193,18 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 - 无参数
 - 返回：dict：{ok, service, version, transport, tool_count, op_count, ...}
+
+**`traces`**（cn_help）—— 查询调用轨迹（调用者 / 工具 / op / 参数摘要 / 成败 / 耗时），支持按 session_id、tool、op、ok 过滤与 since_seq 增量拉取。
+
+- `limit`，默认 `50`，`int`，范围 1~500：最多返回最近多少条（1-500）
+- `session_id`，默认 `''`，`str`：只查看某个调用者会话（HTTP 的 session_id，或 stdio）
+- `tool`，默认 `''`，`str`：只查看某个工具，如 cn_codec
+- `op`，默认 `''`，`str`：只查看某个 op，如 base64_encrypt
+- `ok`，默认 `null`，`any`：按成败过滤：true / false，留空表示全部
+- `since_seq`，默认 `0`，`int`，范围 0~+∞：只返回 seq 大于该值的记录（增量拉取）
+- `offset`，默认 `0`，`int`，范围 0~+∞：跳过最近多少条（分页）
+- `with_params`，默认 `True`，`bool`：是否返回参数摘要（已脱敏）
+- 返回：dict：{transport, total, returned, offset, limit, latest_seq, next_offset, traces: [...], callers: [...]}
 
 </details>
 

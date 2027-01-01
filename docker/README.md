@@ -5,7 +5,7 @@
 | 端口 | 服务 | 说明 |
 | --- | --- | --- |
 | `8000` | MCP（streamable-http） | 接口 `http://<主机>:8000/mcp`，默认开启 Bearer 鉴权 |
-| `8080` | Web 管理后台 | 密码登录，管理 MCP 接口（工具组）与 API 密钥、修改密码 |
+| `8080` | Web 管理后台 | 密码登录，管理 MCP 接口（工具组）与 API 密钥、账号设置（头像 / 密码）、调用轨迹 |
 
 配置与数据持久化在容器内 `/data`（配置文件 `/data/CFergo/config.json`）。
 
@@ -17,9 +17,9 @@
 | --- | --- |
 | ![登录页](../docs/screenshots/webui-login.png) | ![概览](../docs/screenshots/webui-dashboard.png) |
 
-| 概览（深色） | 修改密码 |
-| --- | --- |
-| ![概览（深色）](../docs/screenshots/webui-dashboard-dark.png) | ![修改密码](../docs/screenshots/webui-security.png) |
+| 概览（深色） |
+| --- |
+| ![概览（深色）](../docs/screenshots/webui-dashboard-dark.png) |
 
 | API 密钥 | MCP 接口 |
 | --- | --- |
@@ -54,7 +54,7 @@ docker logs cfergo-mcp
 [CFergo-WebUI]   初始密码 : <随机密码>
 ```
 
-> 初始密码只在首次生成时输出到容器日志。登录后请到「修改密码」页修改；
+> 初始密码只在首次生成时输出到容器日志。登录后点击头像即可打开账号设置弹窗修改密码；
 > 修改后旧会话全部失效，配置中只保存 PBKDF2-SHA256 摘要与盐，不保存明文。
 > 忘记密码时：设置 `CFERGO_UI_PASSWORD` 重启容器（会按该值重置），
 > 或删除 `/data/CFergo/config.json` 后重启（会重新生成密码与 MCP 密钥）。
@@ -79,10 +79,16 @@ compose 方式可通过环境变量覆盖：`PYTHON_IMAGE=... PIP_INDEX_URL=... 
   变更后 MCP 子进程自动重启，新密钥立即生效、被删密钥立即失效。
 - **MCP 接口**：按工具组勾选启用 / 禁用（对应 `mcp_server.disabled_groups`），
   `cn_help` 恒启用；保存后自动重启 MCP。
-- **修改密码**：校验当前密码后更新，全部会话失效并要求重新登录。
+- **账号设置**：点击头像（窄屏为右上角头像）弹出居中表单：可自定义头像
+  （PNG / JPG / WebP / GIF，自动裁剪为 256×256，存入 `webui.avatar`），
+  或校验当前密码后修改管理员密码，修改后全部会话与「记住我」令牌失效。
+- **调用轨迹**：对接 MCP 的 `GET /__traces` 只读端点，展示调用者汇总与调用明细
+  （工具 / op / 参数摘要 / 成败 / 耗时），支持按 session_id、工具、op、结果筛选与自动刷新。
 
 登录会话保存在服务端内存中，Cookie 为 `HttpOnly` + `SameSite=Lax`，
-有效期 12 小时；连续 5 次密码错误锁定该 IP 30 秒。
+有效期 12 小时；登录页勾选「记住我 30 天」会额外签发 HS256 JWT Cookie
+（`cfergo_ui_remember`，有效期 30 天，签名密钥持久化在 `webui.jwt_secret`），
+登出或修改密码后失效；连续 5 次密码错误锁定该 IP 30 秒。
 
 ## 环境变量
 

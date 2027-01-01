@@ -37,6 +37,11 @@ _MAX_SESSIONS = 256
 _transport = "stdio"
 
 
+def current_transport() -> str:
+    """返回当前传输模式（``stdio`` 或 ``streamable-http``）。"""
+    return _transport
+
+
 @dataclass
 class _Session:
     session_id: str
@@ -221,6 +226,9 @@ class SessionTrackingMiddleware:
             forget(sid)  # type: ignore[arg-type]
             return
         record(sid, client, user_agent)
+        # 把当前请求的会话信息绑定到 contextvar，供工具执行时写入调用轨迹。
+        from . import call_tracker
+        ctx_token = call_tracker.bind_http_context(sid, client, user_agent)
         # 响应里也可能带 mcp-session-id（首次 initialize 时分配），包一层 send 捕获。
         async def _send(message) -> None:
             if message.get("type") == "http.response.start":
@@ -233,7 +241,10 @@ class SessionTrackingMiddleware:
                         break
             await send(message)
 
-        await self.app(scope, receive, _send)
+        try:
+            await self.app(scope, receive, _send)
+        finally:
+            call_tracker.reset_http_context(ctx_token)
 
 
 def mount(app) -> None:

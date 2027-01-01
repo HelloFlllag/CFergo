@@ -26,7 +26,7 @@ import subprocess
 import sys
 import weakref
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from typing import Any, Callable
 
 #: 默认监听地址与端口（与 mcp/start_http.cmd 保持一致）
@@ -475,6 +475,27 @@ def fetch_sessions(host: str, port: int, timeout: float = 1.0) -> dict | None:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         return data
+    except Exception:  # noqa: BLE001  网络/解析失败统一降级
+        return None
+
+
+def fetch_traces(host: str, port: int, limit: int = 50,
+                 session_id: str = "", timeout: float = 1.0) -> dict | None:
+    """查询 HTTP 服务的调用轨迹（``/__traces`` 端点）。
+
+    返回结构化快照；服务未监听 / 端点不存在 / 超时 / 非 JSON 时返回 ``None``。
+    """
+    import urllib.request
+
+    params: dict[str, str] = {"limit": str(max(1, min(int(limit), 500)))}
+    if session_id:
+        params["session_id"] = session_id
+    url = f"http://{host}:{port}/__traces?{urlencode(params)}"
+    req = urllib.request.Request(url, headers=auth_headers())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return data if isinstance(data, dict) else None
     except Exception:  # noqa: BLE001  网络/解析失败统一降级
         return None
 

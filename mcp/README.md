@@ -94,6 +94,9 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 - 也可手工编辑 ``config.json`` 的 ``mcp_server.disabled_groups``（如
   `["cn_attack"]`）。
 
+「服务控制」标签页的**调用轨迹**表格展示最近 50 次工具调用（时间、调用者、
+工具 / op、结果、耗时、参数摘要），数据来自 HTTP 服务的 `/__traces` 端点。
+
 ## 宿主配置
 
 ### 方式 A：stdio（推荐，宿主自己拉起进程，无需端口）
@@ -133,7 +136,9 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
    （传输类型 streamable-http；回环地址可直接用 http）
 
    健康检查：`GET /__health` 返回服务名、版本、工具/op 数量、鉴权状态与活跃连接数；
-   活跃连接：`GET /__sessions`。两个端点都受 Bearer 鉴权保护。
+   活跃连接：`GET /__sessions`；
+   调用轨迹：`GET /__traces`（支持 `limit` / `session_id` / `tool` / `op` / `ok` /
+   `since_seq` 查询参数）。三个端点都受 Bearer 鉴权保护。
 
    **安全约束**：监听地址非回环（如 `0.0.0.0`）且鉴权密钥池为空时，服务会拒绝启动；
    请先在 GUI「MCP 服务 → 鉴权密钥池」生成 Token，或在 `config.json` 的
@@ -195,12 +200,29 @@ cn_<group>(op: str, params: dict | None = None) -> dict
    `cn_web` / `cn_scan` / `cn_attack` 等为开放世界或破坏性操作，需确认授权与范围；
 5. 失败时先看 `error.code`、`error.hint` 与 `error.retryable` 决定修正参数或重试；
 6. 长任务传较小的上限参数，必要时用 `notifications/cancelled` 取消。
+7. 需要排查「谁调用了什么」时用 `cn_help(op="traces")` 查看调用轨迹
+   （可按 `session_id` / `tool` / `op` / `ok` 过滤，`since_seq` 增量拉取）。
+
+### 调用轨迹（谁调用了什么）
+
+服务会记录每次工具调用：调用者身份、工具 / op、脱敏后的参数摘要、成败与错误码、
+耗时与时间，保留最近 2000 条（超出淘汰最旧的）：
+
+- MCP 工具查询：`cn_help(op="traces", params={"limit": 50})`；
+- HTTP 端点：`GET /__traces?limit=50&session_id=…&tool=…&op=…&ok=true&since_seq=…`；
+- 调用者身份：HTTP 模式下为 `mcp-session-id`、来源 `IP:port`、`User-Agent`
+  与 MCP `initialize` 的 `clientInfo`；stdio 模式下 `session_id` 为 `"stdio"`，
+  客户端靠 `clientInfo` 识别；
+- 返回中的 `callers` 按调用者汇总调用次数、成败次数、工具 / op 分布与首次 /
+  最近调用时间；
+- 参数里的 `password` / `token` / `key` / `cookie` 等敏感键脱敏为 `***`，
+  过长的值会截断。
 
 ## 工具组一览
 
 | 工具 | op 数 | 内容 |
 | --- | ---: | --- |
-| `cn_help` | 5 | 发现 / 契约查询 / 审计 / 版本 / 导出 |
+| `cn_help` | 8 | 发现 / 契约查询 / 审计 / 版本 / 导出 / 活跃连接 / 健康 / 调用轨迹 |
 | `cn_codec` | 69 | Base16/32/64/58/62/85/91/92、UU/XXencode、凯撒、猪圈、摩斯、ROT、进制互转、URL/QP/HTML/Unicode 转义、ASCII、编码转换、Brainfuck/Ook!/jother/JSFuck |
 | `cn_data` | 17 | JSON 美化/压缩/分析/摊平/构建、文件↔十六进制、文本对比与去重 |
 | `cn_crypto` | 64 | MD5/SHA/SHA3、哈希长度扩展、SM2/SM3/SM4、RSA 分解与攻击、JWT、密文识别 |

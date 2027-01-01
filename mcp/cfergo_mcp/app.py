@@ -71,6 +71,97 @@ def registered_state() -> dict[str, Any]:
     return {"groups": list(_REGISTERED_STATE["groups"]), "ops": int(_REGISTERED_STATE["ops"])}
 
 
+def _collect_caller(mcp_ctx: Context | None) -> dict[str, str]:
+    """收集当前调用的调用者身份（HTTP 会话 / 来源 / 客户端信息）。
+
+    任何字段获取失败都降级为空字符串——轨迹采集不能影响工具本身。
+    """
+    from . import call_tracker, session_tracker
+    http_ctx = call_tracker.current_http_context()
+    transport = session_tracker.current_transport()
+    client_name = ""
+    client_version = ""
+    request_id = ""
+    if mcp_ctx is not None:
+        try:
+            request_id = str(mcp_ctx.request_id)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            cp = getattr(mcp_ctx.session, "client_params", None)
+            info = getattr(cp, "clientInfo", None) if cp is not None else None
+            if info is not None:
+                client_name = str(getattr(info, "name", "") or "")
+                client_version = str(getattr(info, "version", "") or "")
+        except Exception:  # noqa: BLE001
+            pass
+        # streamable-http 下 RequestContext.request 就是本次请求的 Starlette
+        # Request：从中读取 mcp-session-id 与来源，比 contextvar 更可靠
+        # （工具运行在会话任务里，contextvar 可能停留在 initialize 时的值）。
+        try:
+            request = getattr(mcp_ctx.request_context, "request", None)
+            if request is not None:
+                headers = getattr(request, "headers", None)
+                if headers is not None:
+                    sid = headers.get("mcp-session-id") or ""
+                    if sid:
+                        http_ctx["session_id"] = str(sid)
+                    ua = headers.get("user-agent") or ""
+                    if ua:
+                        http_ctx["user_agent"] = str(ua)
+                client = getattr(request, "client", None)
+                if client is not None:
+                    host = getattr(client, "host", None)
+                    port = getattr(client, "port", None)
+                    if host:
+                        http_ctx["client"] = f"{host}:{port}" if port else str(host)
+        except Exception:  # noqa: BLE001
+            pass
+    session_id = http_ctx.get("session_id") or ("stdio" if transport == "stdio" else "")
+    return {
+        "transport": transport,
+        "session_id": session_id,
+        "client": http_ctx.get("client", ""),
+        "user_agent": http_ctx.get("user_agent", ""),
+        "client_name": client_name,
+        "client_version": client_version,
+        "request_id": request_id,
+    }
+
+
+def _record_trace(group: Group, op: str, envelope: dict[str, Any] | None,
+                  caller: dict[str, str], raw_params: Any = None,
+                  error_code: str = "") -> None:
+    """把一次工具调用写入调用轨迹（失败静默，不影响返回）。"""
+    try:
+        from . import call_tracker
+        tool = group.name
+        op_name = op
+        ok = False
+        code = error_code
+        elapsed = 0.0
+        params: Any = raw_params if raw_params is not None else {}
+        if isinstance(envelope, dict):
+            tool = str(envelope.get("tool") or tool)
+            op_name = str(envelope.get("op") or op_name)
+            ok = bool(envelope.get("ok"))
+            meta = envelope.get("meta") or {}
+            elapsed = float(meta.get("elapsed_ms") or 0.0)
+            meta_params = meta.get("params")
+            if isinstance(meta_params, dict) and meta_params:
+                params = meta_params
+            if not ok:
+                err = envelope.get("error") or {}
+                code = str(err.get("code") or code)
+        call_tracker.record(
+            tool=tool, op=op_name, ok=ok, error_code=code,
+            elapsed_ms=elapsed, params=params, caller=caller,
+            request_id=caller.get("request_id", ""),
+        )
+    except Exception:  # noqa: BLE001 - 轨迹失败不能影响工具返回
+        pass
+
+
 def _make_tool(group: Group):
     """生成一个工具函数：签名固定为 (op, params, ctx)，返回统一信封。
 
@@ -81,6 +172,10 @@ def _make_tool(group: Group):
 
     async def tool(op: str, params: dict[str, Any] | None = None,
                    mcp_ctx: Context | None = None) -> dict[str, Any]:
+        try:
+            caller = _collect_caller(mcp_ctx)
+        except Exception:  # noqa: BLE001 - 轨迹采集失败不能影响工具
+            caller = {}
         stop = threading.Event()
         progress_cb = None
         if mcp_ctx is not None:
@@ -111,12 +206,19 @@ def _make_tool(group: Group):
         try:
             # cancellable=True：取消时立刻把 CancelledError 抛给本协程（从而
             # 置位 stop），工作线程自然收尾；否则 anyio 默认会等线程跑完。
-            return await anyio.to_thread.run_sync(_run, cancellable=True)
-        except BaseException:
+            result = await anyio.to_thread.run_sync(_run, cancellable=True)
+        except BaseException as exc:
             # anyio 取消的是等待中的协程，工作线程不会自动停下；把 stop
             # 传进去，让检查 stop 的扫描 / 爆破循环自行收尾。
             stop.set()
+            _record_trace(group, str(op or ""), None, caller,
+                          raw_params=params,
+                          error_code="cancelled"
+                          if type(exc).__name__ in ("CancelledError", "Cancelled")
+                          else "internal")
             raise
+        _record_trace(group, str(op or ""), result, caller, raw_params=params)
+        return result
 
     tool.__name__ = group.name
     tool.__qualname__ = group.name
@@ -183,6 +285,8 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
         from .session_tracker import SessionTrackingMiddleware, mount
         mount(app)  # 注册 /__sessions 只读状态路由
         mount_health(app)  # 注册 /__health 健康检查路由
+        from . import call_tracker
+        call_tracker.mount(app)  # 注册 /__traces 调用轨迹只读端点
         # 包裹 streamable_http_app：让 FastMCP 构造出的 Starlette app 在
         # 返回前依次套上「鉴权 → 连接追踪」两层中间件。
         _original = app.streamable_http_app

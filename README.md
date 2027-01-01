@@ -25,16 +25,17 @@ Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到�
 
 **Docker 容器与 Web 管理后台（v1.1.0+）**
 
-容器默认开启 MCP HTTP 服务与 Web 管理后台，可在浏览器中管理 MCP 接口、API 密钥与管理员密码。
+容器默认开启 MCP HTTP 服务与 Web 管理后台，可在浏览器中管理 MCP 接口、API 密钥、
+管理员密码、自定义头像，并查看 MCP 调用轨迹。
 界面按 Apple 人机界面指南（HIG）风格设计，随系统自动切换浅色 / 深色外观。
 
 | 登录页 | 概览（浅色） |
 | --- | --- |
 | ![Web 管理后台登录页](docs/screenshots/webui-login.png) | ![Web 管理后台概览](docs/screenshots/webui-dashboard.png) |
 
-| 概览（深色） | 修改密码 |
-| --- | --- |
-| ![Web 管理后台概览（深色）](docs/screenshots/webui-dashboard-dark.png) | ![修改密码](docs/screenshots/webui-security.png) |
+| 概览（深色） |
+| --- |
+| ![Web 管理后台概览（深色）](docs/screenshots/webui-dashboard-dark.png) |
 
 | API 密钥 | MCP 接口 |
 | --- | --- |
@@ -632,8 +633,13 @@ docker logs cfergo-mcp   # 首次启动日志中包含 Web 管理后台初始密
 - **MCP 接口**：`http://<主机>:8000/mcp`（streamable-http，Bearer 鉴权），默认注册
   17 个工具组 / 290 个 op，支持 `cn_help` 发现与健康检查。
 - **Web 后台**：`http://<主机>:8080/`，用户名 `admin`，初始密码随机生成并打印在容器日志中。
-- **密码机制**：登录后可在「修改密码」页校验当前密码并修改，修改后全部会话失效；
-  密码仅保存 PBKDF2-SHA256 摘要与随机盐，不保存明文。
+- **账号设置**：登录后点击左下角（窄屏为右上角）头像，弹出居中的账号表单：
+  可自定义头像（PNG / JPG / WebP / GIF，自动裁剪为 256×256），或校验当前密码后修改
+  管理员密码（修改后全部会话失效）；密码仅保存 PBKDF2-SHA256 摘要与随机盐，不保存明文。
+- **记住我**：登录页勾选「记住我 30 天」后签发 HS256 JWT Cookie（HttpOnly +
+  SameSite=Lax，30 天有效），登出或修改密码后立即失效。
+- **调用轨迹**：Web 后台「调用轨迹」页对接 MCP 的 `GET /__traces`（Bearer 鉴权），
+  展示调用者汇总与每次工具调用的参数摘要、成败、耗时，支持按 session / 工具 / op / 结果筛选。
 - **API 密钥**：在后台查看 / 自动生成 / 自定义 / 删除密钥池，至少保留一把；
   变更后 MCP 子进程自动重启，新密钥立即生效、被删密钥立即失效。
 - **MCP 接口管理**：按工具组勾选启用或禁用（对应 `mcp_server.disabled_groups`），

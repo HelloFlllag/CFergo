@@ -29,11 +29,13 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -89,8 +91,17 @@ MCP_PORT = int(os.environ.get("CFERGO_MCP_PORT", "8000"))
 ADMIN_USER = os.environ.get("CFERGO_UI_USER", "admin")
 SESSION_COOKIE = "cfergo_ui_session"
 SESSION_TTL = 12 * 3600
+REMEMBER_COOKIE = "cfergo_ui_remember"
+REMEMBER_TTL = 30 * 24 * 3600  # 「记住我」30 天
+REMEMBER_ISSUER = "cfergo-webui"
 PBKDF2_ITERATIONS = 600_000
 MIN_PASSWORD_LEN = 8
+
+#: 自定义头像：只接受常见位图格式的 data URL，限制原始字节大小
+AVATAR_DATA_RE = re.compile(
+    r"^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$"
+)
+MAX_AVATAR_BYTES = 512 * 1024
 
 _GROUP_NAMES = [g.name for g in GROUPS]
 _GROUP_BY_NAME = {g.name: g for g in GROUPS}
@@ -184,6 +195,8 @@ def _verify_password(store, password: str) -> bool:
 
 _sessions_lock = threading.Lock()
 _sessions: dict[str, dict] = {}
+_remember_lock = threading.Lock()
+_revoked_remember: set[str] = set()
 
 
 def create_session(user: str) -> str:
@@ -193,18 +206,148 @@ def create_session(user: str) -> str:
     return token
 
 
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(text: str) -> bytes:
+    padding = "=" * (-len(text) % 4)
+    return base64.urlsafe_b64decode(text + padding)
+
+
+def _remember_secret() -> bytes:
+    """读取（必要时生成并持久化）「记住我」JWT 的 HS256 签名密钥。"""
+    with _store_lock:
+        store = SettingsStore(None)
+        secret = str((store.get("webui", default={}) or {}).get("jwt_secret") or "")
+        if not secret:
+            secret = secrets.token_hex(32)
+            store.setv(secret, "webui", "jwt_secret")
+            store.save()
+        return secret.encode("utf-8")
+
+
+def _password_fingerprint(store) -> str:
+    """当前密码摘要的指纹：改密后旧「记住我」令牌自动失效。"""
+    cfg = (store.get("webui", default={}) or {}).get("password") or {}
+    digest = str(cfg.get("hash") or "")
+    return hashlib.sha256(digest.encode("utf-8")).hexdigest()[:16]
+
+
+def create_remember_token(user: str) -> str:
+    """签发「记住我」JWT（HS256）：sub / iat / exp / jti / pwf。"""
+    now = int(time.time())
+    with _store_lock:
+        store = SettingsStore(None)
+        payload = {
+            "sub": user,
+            "iat": now,
+            "exp": now + REMEMBER_TTL,
+            "jti": secrets.token_hex(12),
+            "pwf": _password_fingerprint(store),
+            "iss": REMEMBER_ISSUER,
+        }
+    secret = _remember_secret()
+    header = {"alg": "HS256", "typ": "JWT"}
+    head = _b64url_encode(
+        json.dumps(header, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
+    body = _b64url_encode(
+        json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
+    signing_input = f"{head}.{body}".encode("ascii")
+    signature = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    return f"{head}.{body}.{_b64url_encode(signature)}"
+
+
+def _remember_payload(token: str) -> dict | None:
+    """解析 JWT 载荷（不校验签名，仅用于读取 jti 等非安全字段）。"""
+    parts = (token or "").split(".")
+    if len(parts) != 3:
+        return None
+    try:
+        payload = json.loads(_b64url_decode(parts[1]))
+    except Exception:  # noqa: BLE001
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def verify_remember_token(token: str) -> str | None:
+    """校验「记住我」JWT：HS256 签名、过期时间、管理员身份、密码指纹与吊销表。"""
+    if not token or token.count(".") != 2:
+        return None
+    head, body, sig_text = token.split(".")
+    try:
+        header = json.loads(_b64url_decode(head))
+        payload = json.loads(_b64url_decode(body))
+        signature = _b64url_decode(sig_text)
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(header, dict) or header.get("alg") != "HS256" \
+            or header.get("typ") != "JWT":
+        return None
+    if not isinstance(payload, dict):
+        return None
+    secret = _remember_secret()
+    expected = hmac.new(
+        secret, f"{head}.{body}".encode("ascii"), hashlib.sha256
+    ).digest()
+    if not hmac.compare_digest(signature, expected):
+        return None
+    try:
+        exp = float(payload.get("exp") or 0)
+        iat = float(payload.get("iat") or 0)
+    except (TypeError, ValueError):
+        return None
+    now = time.time()
+    if exp <= now or iat > now + 300:
+        return None
+    if payload.get("iss") != REMEMBER_ISSUER:
+        return None
+    user = str(payload.get("sub") or "")
+    if user != ADMIN_USER:
+        return None
+    with _store_lock:
+        store = SettingsStore(None)
+        if not hmac.compare_digest(
+            str(payload.get("pwf") or ""), _password_fingerprint(store)
+        ):
+            return None
+    jti = str(payload.get("jti") or "")
+    with _remember_lock:
+        if jti and jti in _revoked_remember:
+            return None
+    return user
+
+
+def _revoke_remember(token: str | None) -> None:
+    """把「记住我」令牌的 jti 加入吊销表（登出时调用）。"""
+    payload = _remember_payload(token or "")
+    if not payload:
+        return
+    jti = str(payload.get("jti") or "")
+    if not jti:
+        return
+    with _remember_lock:
+        if len(_revoked_remember) > 10000:
+            _revoked_remember.clear()
+        _revoked_remember.add(jti)
+
+
 def session_user(request: Request) -> str | None:
     token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        return None
-    with _sessions_lock:
-        info = _sessions.get(token)
-        if not info:
-            return None
-        if info["expires"] < time.time():
-            _sessions.pop(token, None)
-            return None
-        return info["user"]
+    if token:
+        with _sessions_lock:
+            info = _sessions.get(token)
+            if info:
+                if info["expires"] >= time.time():
+                    return info["user"]
+                _sessions.pop(token, None)
+    # 会话过期或缺失时回退到「记住我」JWT Cookie（30 天）
+    remember = request.cookies.get(REMEMBER_COOKIE)
+    if remember:
+        return verify_remember_token(remember)
+    return None
 
 
 def drop_session(request: Request) -> None:
@@ -212,11 +355,14 @@ def drop_session(request: Request) -> None:
     if token:
         with _sessions_lock:
             _sessions.pop(token, None)
+    _revoke_remember(request.cookies.get(REMEMBER_COOKIE))
 
 
 def clear_sessions() -> None:
     with _sessions_lock:
         _sessions.clear()
+    with _remember_lock:
+        _revoked_remember.clear()
 
 
 # 登录失败限速：同一 IP 连续失败 5 次锁定 30 秒
@@ -378,6 +524,26 @@ def fetch_mcp_health() -> dict | None:
         return None
 
 
+def fetch_mcp_traces(query: dict[str, str] | None = None) -> dict | None:
+    """用第一把密钥访问 MCP 的 /__traces（调用轨迹只读端点）。"""
+    tokens = read_tokens()
+    if not tokens:
+        return None
+    params = {k: v for k, v in (query or {}).items() if v not in (None, "")}
+    url = f"http://127.0.0.1:{MCP_PORT}/__traces"
+    if params:
+        url += "?" + urlencode(params)
+    req = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {tokens[0]}"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+            return data if isinstance(data, dict) else None
+    except Exception:  # noqa: BLE001 - 轨迹不可用不影响后台其他页面
+        return None
+
+
 # ---------------------------------------------------------------------------
 # 首次启动初始化
 # ---------------------------------------------------------------------------
@@ -409,6 +575,10 @@ def bootstrap_config() -> None:
         webui = store.get("webui", default={}) or {}
         pwd = webui.get("password") or {}
         has_password = bool(pwd.get("hash"))
+        if not str(webui.get("jwt_secret") or ""):
+            # 「记住我」JWT 的签名密钥：持久化到 /data，容器重启后 Cookie 仍有效
+            store.setv(secrets.token_hex(32), "webui", "jwt_secret")
+            changed = True
         if env_password:
             _set_password(store, env_password)
             changed = True
@@ -428,7 +598,7 @@ def bootstrap_config() -> None:
             log_line(f"  用户名   : {ADMIN_USER}")
             log_line(f"  初始密码 : {password}")
             log_line("  说明     : 该密码仅在首次生成时输出到容器日志；")
-            log_line("             登录后请在「修改密码」页修改。")
+            log_line("             登录后请点击左下角头像修改密码 / 自定义头像。")
             log_line("=" * 68)
         else:
             log_line(
@@ -463,7 +633,7 @@ NAV_ITEMS = [
     ("/", "概览", "dashboard"),
     ("/keys", "API 密钥", "keys"),
     ("/tools", "MCP 接口", "tools"),
-    ("/security", "修改密码", "security"),
+    ("/traces", "调用轨迹", "traces"),
 ]
 
 # 内联 SVG 线性图标（统一 24 viewBox / 1.8 描边，随文字颜色变化）
@@ -483,9 +653,10 @@ _NAV_ICONS = {
         '<path d="M7 9h10v2.5a5 5 0 0 1-5 5 5 5 0 0 1-5-5V9z"/>'
         '<path d="M12 16.5V21"/>'
     ),
-    "security": (
-        '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/>'
-        '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>'
+    "traces": (
+        '<path d="M4 6h16M4 12h10M4 18h7"/>'
+        '<circle cx="18.5" cy="16.5" r="2.5"/>'
+        '<path d="M20.5 18.5 22.5 20.5"/>'
     ),
 }
 
@@ -513,8 +684,89 @@ def _flash(msg: str, level: str) -> str:
     )
 
 
+def _valid_avatar(value: str) -> bool:
+    """校验头像 data URL：常见位图格式、合法 base64、大小受限。"""
+    text = (value or "").strip()
+    if not text or len(text) > MAX_AVATAR_BYTES * 2:
+        return False
+    if not AVATAR_DATA_RE.match(text):
+        return False
+    try:
+        raw = base64.b64decode(text.split(",", 1)[1], validate=True)
+    except Exception:  # noqa: BLE001
+        return False
+    return 0 < len(raw) <= MAX_AVATAR_BYTES
+
+
+def read_avatar() -> str:
+    """读取已保存的自定义头像 data URL（无效 / 未设置返回空串）。"""
+    with _store_lock:
+        store = SettingsStore(None)
+        value = str((store.get("webui", default={}) or {}).get("avatar") or "")
+    return value if _valid_avatar(value) else ""
+
+
+def _avatar_html(user: str, cls: str = "", label: str = "") -> str:
+    """头像 HTML：有自定义头像时渲染图片，否则回退为用户名首字母。"""
+    avatar = read_avatar()
+    extra = f" {cls}" if cls else ""
+    if avatar:
+        return (
+            f'<img class="avatar{extra}" src="{esc(avatar)}" '
+            f'alt="{esc(label or user)}">'
+        )
+    return (
+        f'<span class="avatar{extra}" aria-hidden="true">'
+        f"{esc(user[:1].upper())}</span>"
+    )
+
+
+def _account_modal(user: str) -> str:
+    """点击头像后展示的居中账号弹窗：自定义头像 + 修改管理员密码。"""
+    avatar_lg = _avatar_html(user, "avatar-lg", "当前头像")
+    return f"""
+<div class="modal-backdrop" id="account-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <div class="modal-head">
+      <h2 id="account-title">账号设置</h2>
+      <button class="modal-close" type="button" data-account-close aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <section class="modal-section">
+        <h3>自定义头像</h3>
+        <div class="avatar-editor">
+          <span class="avatar-preview" id="avatar-preview">{avatar_lg}</span>
+          <form method="post" action="/profile/avatar" class="avatar-form" id="avatar-form">
+            <input type="hidden" name="avatar" id="avatar-data" value="">
+            <input type="hidden" name="next" value="/">
+            <label class="btn small file-btn">选择图片
+              <input type="file" id="avatar-file" accept="image/png,image/jpeg,image/webp,image/gif">
+            </label>
+            <button class="btn primary small" type="submit" id="avatar-save" disabled>保存头像</button>
+            <button class="btn small" type="submit" name="reset" value="1">恢复默认</button>
+          </form>
+        </div>
+        <p class="muted small-text">支持 PNG / JPG / WebP / GIF，选择后自动裁剪缩放为 256×256 再上传。</p>
+      </section>
+      <section class="modal-section">
+        <h3>修改管理员密码</h3>
+        <p class="muted small-text">当前登录用户：<b>{esc(user)}</b>。修改成功后全部会话失效，需要使用新密码重新登录。</p>
+        <form method="post" action="/security/password" class="form" id="password-form">
+          <input type="hidden" name="next" value="/">
+          <label>当前密码<input type="password" name="current" autocomplete="current-password" required></label>
+          <label>新密码（至少 {MIN_PASSWORD_LEN} 位）<input type="password" name="new_password" autocomplete="new-password" minlength="{MIN_PASSWORD_LEN}" required></label>
+          <label>确认新密码<input type="password" name="confirm" autocomplete="new-password" minlength="{MIN_PASSWORD_LEN}" required></label>
+          <button class="btn primary" type="submit">修改密码</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+"""
+
+
 def layout(title: str, active: str, user: str, body: str, msg: str | None = None,
-           level: str = "ok") -> str:
+           level: str = "ok", auto_refresh: int = 0) -> str:
     nav_parts = []
     for href, label, key in NAV_ITEMS:
         is_active = key == active
@@ -525,6 +777,11 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
         )
     nav_html = "".join(nav_parts)
     flash = _flash(msg or "", level)
+    avatar = _avatar_html(user)
+    refresh_meta = (
+        f'<meta http-equiv="refresh" content="{int(auto_refresh)}">'
+        if auto_refresh > 0 else ""
+    )
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -533,6 +790,7 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
 <meta name="color-scheme" content="light dark">
 <title>{esc(title)} · CFergo MCP 管理后台</title>
 <link rel="stylesheet" href="/static/admin.css">
+{refresh_meta}
 </head>
 <body>
 <div class="shell">
@@ -545,7 +803,11 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
     </div>
     <nav class="nav">{nav_html}</nav>
     <div class="sidebar-foot">
-      <div class="user-chip"><span class="avatar">{esc(user[:1].upper())}</span>{esc(user)}</div>
+      <button class="user-chip" type="button" data-account-open aria-haspopup="dialog" title="账号设置：自定义头像 / 修改密码">
+        {avatar}
+        <span class="user-name">{esc(user)}</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
       <form method="post" action="/logout"><button class="btn ghost small" type="submit">退出登录</button></form>
     </div>
   </aside>
@@ -557,7 +819,7 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
       </div>
       <div class="topbar-right">
         <span class="mobile-user">
-          <span class="avatar" aria-hidden="true">{esc(user[:1].upper())}</span>
+          <button class="mobile-avatar" type="button" data-account-open aria-haspopup="dialog" aria-label="账号设置" title="账号设置">{avatar}</button>
           <form method="post" action="/logout"><button class="btn ghost small" type="submit">退出登录</button></form>
         </span>
         <span class="ver-pill">v{esc(MCP_VERSION)}</span>
@@ -567,6 +829,7 @@ def layout(title: str, active: str, user: str, body: str, msg: str | None = None
     {body}
   </main>
 </div>
+{_account_modal(user)}
 <script src="/static/admin.js"></script>
 </body>
 </html>"""
@@ -594,6 +857,7 @@ def login_page(msg: str | None = None, level: str = "ok", username: str = "") ->
       <input type="hidden" name="next" value="{esc('/')}">
       <label>用户名<input name="username" autocomplete="username" value="{esc(username)}" required autofocus></label>
       <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="remember-row"><input type="checkbox" name="remember" value="1"> 记住我 30 天</label>
       <button class="btn primary block" type="submit">登录</button>
     </form>
     <p class="login-hint">初始密码已打印在容器日志中：<code>docker logs &lt;容器名&gt;</code></p>
@@ -623,9 +887,8 @@ async def login_post(request: Request) -> Response:
     form = await read_form(request)
     username = (form.get("username") or "").strip()
     password = form.get("password") or ""
-    nxt = form.get("next") or "/"
-    if not nxt.startswith("/") or nxt.startswith("//"):
-        nxt = "/"
+    nxt = _safe_next(form.get("next"))
+    remember = (form.get("remember") or "").strip().lower() in ("1", "on", "true", "yes")
     ip = request.client.host if request.client else "unknown"
     locked = _login_locked(ip)
     if locked:
@@ -642,6 +905,16 @@ async def login_post(request: Request) -> Response:
     resp.set_cookie(
         SESSION_COOKIE, token, max_age=SESSION_TTL, httponly=True, samesite="lax", path="/"
     )
+    if remember:
+        resp.set_cookie(
+            REMEMBER_COOKIE,
+            create_remember_token(username),
+            max_age=REMEMBER_TTL,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+        log_line(f"已为 {username} 签发「记住我」JWT Cookie（30 天）")
     return resp
 
 
@@ -649,12 +922,21 @@ async def logout_post(request: Request) -> Response:
     drop_session(request)
     resp = redirect("/login", "已退出登录")
     resp.delete_cookie(SESSION_COOKIE, path="/")
+    resp.delete_cookie(REMEMBER_COOKIE, path="/")
     return resp
 
 
 # ---------------------------------------------------------------------------
 # 通用请求辅助
 # ---------------------------------------------------------------------------
+def _safe_next(value: str | None) -> str:
+    """只允许站内相对路径作为登录 / 操作后的跳转目标。"""
+    nxt = (value or "").strip()
+    if not nxt.startswith("/") or nxt.startswith("//") or nxt.startswith("/\\"):
+        return "/"
+    return nxt
+
+
 async def read_form(request: Request) -> dict[str, str]:
     raw = (await request.body()).decode("utf-8", "replace")
     parsed = parse_qs(raw, keep_blank_values=True)
@@ -720,6 +1002,7 @@ async def dashboard(request: Request) -> Response:
     endpoint = f"http://{host}:{MCP_PORT}/mcp"
     health_url = f"http://{host}:{MCP_PORT}/__health"
     sessions_url = f"http://{host}:{MCP_PORT}/__sessions"
+    traces_url = f"http://{host}:{MCP_PORT}/__traces"
 
     body = f"""
 {err_html}
@@ -753,6 +1036,7 @@ async def dashboard(request: Request) -> Response:
     <div class="copy-row"><code>{esc(endpoint)}</code><button class="btn small" data-copy="{esc(endpoint)}">复制</button></div>
     <div class="kv"><span>健康检查</span><code>{esc(health_url)}</code></div>
     <div class="kv"><span>活跃连接</span><code>{esc(sessions_url)}</code></div>
+    <div class="kv"><span>调用轨迹</span><code>{esc(traces_url)}</code></div>
     <div class="kv"><span>传输方式</span><b>streamable-http</b></div>
     <form method="post" action="/mcp/restart" style="margin-top:14px">
       <button class="btn" type="submit">重启 MCP 服务</button>
@@ -774,7 +1058,7 @@ async def dashboard(request: Request) -> Response:
   <p class="muted">在 MCP 宿主（Cursor / Cherry Studio / 自研 Agent）中选择 <b>streamable-http</b>，URL 填上面的 MCP 接口，并在请求头加入 Bearer 密钥。命令行自检示例：</p>
   <pre class="code">curl -s {esc(health_url)} \\
   -H "Authorization: Bearer &lt;你的密钥&gt;"</pre>
-  <p class="muted">密钥在 <a href="/keys">API 密钥</a> 页管理；工具组在 <a href="/tools">MCP 接口</a> 页启停。</p>
+  <p class="muted">密钥在 <a href="/keys">API 密钥</a> 页管理；工具组在 <a href="/tools">MCP 接口</a> 页启停；调用记录见 <a href="/traces">调用轨迹</a> 页。</p>
 </section>
 """
     return HTMLResponse(layout("概览", "dashboard", user, body, msg, level))
@@ -987,35 +1271,30 @@ async def tools_save(request: Request) -> Response:
 
 
 # ---------------------------------------------------------------------------
-# 页面：修改密码
+# 账号：自定义头像 / 修改密码（均通过点击头像弹出的居中表单提交）
 # ---------------------------------------------------------------------------
-async def security_page(request: Request) -> Response:
+async def profile_avatar(request: Request) -> Response:
     user = require_user(request)
     if isinstance(user, RedirectResponse):
         return user
-    msg, level = get_msg(request)
-    body = f"""
-<section class="card narrow">
-  <h2>修改管理员密码</h2>
-  <p class="muted">当前登录用户：<b>{esc(user)}</b>。修改成功后全部会话失效，需要使用新密码重新登录。</p>
-  <form method="post" action="/security/password" class="form">
-    <label>当前密码<input type="password" name="current" autocomplete="current-password" required></label>
-    <label>新密码（至少 {MIN_PASSWORD_LEN} 位）<input type="password" name="new_password" autocomplete="new-password" minlength="{MIN_PASSWORD_LEN}" required></label>
-    <label>确认新密码<input type="password" name="confirm" autocomplete="new-password" minlength="{MIN_PASSWORD_LEN}" required></label>
-    <button class="btn primary" type="submit">修改密码</button>
-  </form>
-</section>
-<section class="card narrow">
-  <h2>安全说明</h2>
-  <ul class="muted small-text">
-    <li>密码使用 PBKDF2-SHA256（{PBKDF2_ITERATIONS} 次迭代 + 随机盐）存储，不保存明文。</li>
-    <li>初始密码只在首次启动时输出到容器日志，可通过 <code>docker logs &lt;容器名&gt;</code> 查看。</li>
-    <li>也可通过环境变量 <code>CFERGO_UI_PASSWORD</code> 指定密码（每次启动都会按该值重置）。</li>
-    <li>登录会话保存在服务端内存中，有效期 12 小时，Cookie 为 HttpOnly + SameSite=Lax。</li>
-  </ul>
-</section>
-"""
-    return HTMLResponse(layout("修改密码", "security", user, body, msg, level))
+    form = await read_form(request)
+    nxt = _safe_next(form.get("next"))
+    if (form.get("reset") or "") == "1":
+        await run_in_threadpool(
+            _update_store, lambda store: store.setv("", "webui", "avatar")
+        )
+        log_line(f"管理员 {user} 已恢复默认头像")
+        return redirect(nxt, "已恢复默认头像")
+    data = (form.get("avatar") or "").strip()
+    if not _valid_avatar(data):
+        return redirect(
+            nxt, "头像无效：仅支持 PNG / JPG / WebP / GIF，且不超过 512 KB", "error"
+        )
+    await run_in_threadpool(
+        _update_store, lambda store: store.setv(data, "webui", "avatar")
+    )
+    log_line(f"管理员 {user} 已更新自定义头像")
+    return redirect(nxt, "头像已更新")
 
 
 async def security_password(request: Request) -> Response:
@@ -1023,16 +1302,17 @@ async def security_password(request: Request) -> Response:
     if isinstance(user, RedirectResponse):
         return user
     form = await read_form(request)
+    nxt = _safe_next(form.get("next"))
     current = form.get("current") or ""
     new_password = form.get("new_password") or ""
     confirm = form.get("confirm") or ""
 
     if len(new_password) < MIN_PASSWORD_LEN:
-        return redirect("/security", f"新密码至少 {MIN_PASSWORD_LEN} 位", "error")
+        return redirect(nxt, f"新密码至少 {MIN_PASSWORD_LEN} 位", "error")
     if new_password != confirm:
-        return redirect("/security", "两次输入的新密码不一致", "error")
+        return redirect(nxt, "两次输入的新密码不一致", "error")
     if new_password == current:
-        return redirect("/security", "新密码不能与当前密码相同", "error")
+        return redirect(nxt, "新密码不能与当前密码相同", "error")
 
     def mutate(store):
         if not _verify_password(store, current):
@@ -1042,10 +1322,196 @@ async def security_password(request: Request) -> Response:
 
     ok = await run_in_threadpool(_update_store, mutate)
     if not ok:
-        return redirect("/security", "当前密码不正确", "error")
+        return redirect(nxt, "当前密码不正确", "error")
     clear_sessions()
     log_line(f"管理员 {user} 已修改 Web 管理后台密码，全部会话已失效")
-    return redirect("/login", "密码已修改，请使用新密码重新登录")
+    resp = redirect("/login", "密码已修改，请使用新密码重新登录")
+    resp.delete_cookie(SESSION_COOKIE, path="/")
+    resp.delete_cookie(REMEMBER_COOKIE, path="/")
+    return resp
+
+
+# ---------------------------------------------------------------------------
+# 页面：MCP 调用轨迹（对接 MCP 的 /__traces 只读端点）
+# ---------------------------------------------------------------------------
+def _short(text: str, limit: int = 28) -> str:
+    value = str(text or "")
+    if len(value) <= limit:
+        return value
+    return value[: limit - 1] + "…"
+
+
+async def traces_page(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    msg, level = get_msg(request)
+    qp = request.query_params
+    session_id = (qp.get("session_id") or "").strip()
+    tool = (qp.get("tool") or "").strip()
+    op = (qp.get("op") or "").strip()
+    ok_filter = (qp.get("ok") or "").strip().lower()
+    if ok_filter not in ("true", "false"):
+        ok_filter = ""
+    try:
+        limit = int(qp.get("limit") or 100)
+    except ValueError:
+        limit = 100
+    limit = max(1, min(limit, 500))
+    with_params = (qp.get("with_params") or "1").lower() not in ("0", "false", "no", "off")
+    auto = (qp.get("auto") or "").lower() in ("1", "true", "on")
+    query = {
+        "limit": str(limit),
+        "with_params": "1" if with_params else "0",
+    }
+    for key, val in (("session_id", session_id), ("tool", tool), ("op", op), ("ok", ok_filter)):
+        if val:
+            query[key] = val
+    data = await run_in_threadpool(fetch_mcp_traces, query)
+
+    if data is None:
+        trace_body = (
+            '<div class="flash error">暂时无法获取调用轨迹：MCP 服务未就绪，'
+            "或当前镜像的 MCP 尚未提供 <code>/__traces</code> 端点。</div>"
+        )
+        summary_html = ""
+    else:
+        traces = data.get("traces") or []
+        callers = data.get("callers") or []
+        total = data.get("total", len(traces))
+        latest_seq = data.get("latest_seq", 0)
+        transport = data.get("transport", "—")
+        summary_html = f"""
+<div class="grid stats">
+  <div class="card stat">
+    <div class="stat-label">匹配轨迹</div>
+    <div class="stat-value">{esc(total)}</div>
+    <div class="stat-sub">当前页 {esc(len(traces))} 条 · 上限 2000 条（进程内）</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">调用者</div>
+    <div class="stat-value">{esc(len(callers))}</div>
+    <div class="stat-sub">按 session / 客户端聚合</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">最新序号</div>
+    <div class="stat-value">{esc(latest_seq)}</div>
+    <div class="stat-sub">增量拉取用 since_seq</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">传输方式</div>
+    <div class="stat-value" style="font-size:1.25rem">{esc(transport)}</div>
+    <div class="stat-sub">MCP 服务进程内采集</div>
+  </div>
+</div>
+"""
+
+        caller_rows = "".join(
+            f"""<tr>
+  <td><code title="{esc(c.get('caller_id', ''))}">{esc(_short(c.get('caller_id', ''), 24))}</code></td>
+  <td>{esc(c.get('transport', '') or '—')}</td>
+  <td>{esc(c.get('client_name', '') or '—')}{' ' + esc(c.get('client_version', '')) if c.get('client_version') else ''}</td>
+  <td title="{esc(c.get('client', ''))}">{esc(_short(c.get('client', '') or '—', 22))}</td>
+  <td title="{esc(c.get('user_agent', ''))}">{esc(_short(c.get('user_agent', '') or '—', 30))}</td>
+  <td>{esc(c.get('call_count', 0))} <span class="muted">/ {esc(c.get('ok_count', 0))} / {esc(c.get('error_count', 0))}</span></td>
+  <td>{esc(c.get('last_time', '') or '—')}</td>
+</tr>"""
+            for c in callers
+        )
+        if not caller_rows:
+            caller_rows = '<tr><td colspan="7" class="empty">暂无调用者记录</td></tr>'
+
+        trace_rows = []
+        for t in traces:
+            ok = bool(t.get("ok"))
+            badge = (
+                '<span class="badge risk-read">成功</span>'
+                if ok
+                else f'<span class="badge risk-intrusive">失败{(" · " + esc(t.get("error_code"))) if t.get("error_code") else ""}</span>'
+            )
+            params_html = ""
+            if with_params:
+                try:
+                    pretty = json.dumps(t.get("params") or {}, ensure_ascii=False, indent=2)
+                except (TypeError, ValueError):
+                    pretty = str(t.get("params") or "")
+                params_html = (
+                    f'<details><summary>参数</summary><pre class="code">{esc(pretty)}</pre></details>'
+                )
+            caller = t.get("caller") or {}
+            trace_rows.append(
+                f"""<tr>
+  <td class="idx">{esc(t.get('seq', ''))}</td>
+  <td>{esc(t.get('time', '') or '—')}</td>
+  <td><code title="{esc(t.get('caller_id', ''))}">{esc(_short(t.get('caller_id', ''), 18))}</code></td>
+  <td><code>{esc(t.get('tool', ''))}</code></td>
+  <td><code>{esc(t.get('op', ''))}</code></td>
+  <td>{badge}</td>
+  <td>{esc(t.get('elapsed_ms', 0))} ms</td>
+  <td>{params_html or '<span class="muted">—</span>'}</td>
+</tr>"""
+            )
+        trace_table = "".join(trace_rows) or '<tr><td colspan="8" class="empty">暂无调用轨迹</td></tr>'
+        trace_body = f"""
+<section class="card">
+  <h2>调用者汇总（{len(callers)}）</h2>
+  <p class="muted small-text">按调用者（MCP session_id / 客户端名）聚合：调用次数 / 成功 / 失败。</p>
+  <div class="table-wrap">
+    <table class="table traces">
+      <thead><tr><th>调用者</th><th>传输</th><th>客户端</th><th>来源</th><th>User-Agent</th><th>调用 / 成功 / 失败</th><th>最近调用</th></tr></thead>
+      <tbody>{caller_rows}</tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <h2>调用明细（{len(traces)} 条）</h2>
+  <div class="table-wrap">
+    <table class="table traces">
+      <thead><tr><th style="width:56px">#</th><th style="width:150px">时间</th><th>调用者</th><th>工具</th><th>op</th><th style="width:90px">结果</th><th style="width:86px">耗时</th><th>参数</th></tr></thead>
+      <tbody>{trace_table}</tbody>
+    </table>
+  </div>
+</section>
+"""
+
+    ok_selected = ok_filter
+    def _sel(value: str) -> str:
+        return "selected" if ok_selected == value else ""
+
+    filter_form = f"""
+<section class="card">
+  <h2>筛选</h2>
+  <form method="get" action="/traces" class="trace-filters">
+    <label>调用者 session_id<input type="text" name="session_id" value="{esc(session_id)}" placeholder="mcp-session-id" autocomplete="off"></label>
+    <label>工具<input type="text" name="tool" value="{esc(tool)}" placeholder="如 cn_help" autocomplete="off"></label>
+    <label>op<input type="text" name="op" value="{esc(op)}" placeholder="如 traces" autocomplete="off"></label>
+    <label>结果
+      <select name="ok">
+        <option value="" {_sel('')}>全部</option>
+        <option value="true" {_sel('true')}>成功</option>
+        <option value="false" {_sel('false')}>失败</option>
+      </select>
+    </label>
+    <label>条数
+      <select name="limit">
+        {''.join(f'<option value="{n}" {"selected" if n == limit else ""}>{n}</option>' for n in (50, 100, 200, 500))}
+      </select>
+    </label>
+    <label class="trace-check"><input type="checkbox" name="with_params" value="1" {'checked' if with_params else ''}> 显示参数</label>
+    <label class="trace-check"><input type="checkbox" name="auto" value="1" {'checked' if auto else ''}> 每 5 秒自动刷新</label>
+    <button class="btn primary" type="submit">应用筛选</button>
+    <a class="btn" href="/traces">重置</a>
+  </form>
+  <p class="muted small-text">数据来自 MCP 服务进程内的 <code>call_tracker</code>：只保留最近 2000 条调用，容器重启后清空；参数已脱敏并裁剪。也可通过 <code>cn_help(op="traces")</code> 或 <code>GET /__traces</code> 查询。</p>
+</section>
+"""
+    body = f"""{summary_html}
+{filter_form}
+{trace_body}
+"""
+    return HTMLResponse(
+        layout("调用轨迹", "traces", user, body, msg, level, auto_refresh=5 if auto else 0)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1071,6 +1537,28 @@ async def api_status(request: Request) -> Response:
             "mcp_port": MCP_PORT,
         }
     )
+
+
+async def api_traces(request: Request) -> Response:
+    """JSON 形式返回 MCP 调用轨迹（需登录），供前端轮询 / 外部脚本使用。"""
+    user = session_user(request)
+    if not user:
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    qp = request.query_params
+    query = {
+        key: qp.get(key)
+        for key in ("session_id", "tool", "op", "ok", "limit", "since_seq", "offset", "with_params")
+        if qp.get(key) not in (None, "")
+    }
+    data = await run_in_threadpool(fetch_mcp_traces, query)
+    if data is None:
+        return JSONResponse({"error": "traces_unavailable"}, status_code=502)
+    return JSONResponse(data)
+
+
+async def security_page_removed(request: Request) -> Response:
+    """旧的侧边「修改密码」页面已移除：入口统一为点击头像弹出的账号弹窗。"""
+    return redirect("/")
 
 
 # ---------------------------------------------------------------------------
@@ -1167,11 +1655,14 @@ routes = [
     Route("/keys/delete", keys_delete, methods=["POST"]),
     Route("/tools", tools_page, methods=["GET"]),
     Route("/tools/save", tools_save, methods=["POST"]),
-    Route("/security", security_page, methods=["GET"]),
+    Route("/traces", traces_page, methods=["GET"]),
+    Route("/profile/avatar", profile_avatar, methods=["POST"]),
     Route("/security/password", security_password, methods=["POST"]),
+    Route("/security", security_page_removed, methods=["GET"]),
     Route("/mcp/restart", mcp_restart, methods=["POST"]),
     Route("/healthz", healthz, methods=["GET"]),
     Route("/api/status", api_status, methods=["GET"]),
+    Route("/api/traces", api_traces, methods=["GET"]),
     Mount("/static", app=StaticFiles(directory=str(WEBUI_DIR / "static")), name="static"),
 ]
 
