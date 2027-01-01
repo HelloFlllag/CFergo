@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFergo 时间线 · 版本更新日志</title>
+<meta name="description" content="CFergo 版本时间线：从 v1.0.0 初始版本、v1.0.1 工程化迭代、项目更名 CFergo 到 v1.1.0 Docker 容器与 Web 管理后台，以及正在开发中的 MCP 调用轨迹、记住我 30 天、自定义头像与详细文档页。">
+<meta name="msvalidate.01" content="F7CA22EB1F8858D477DB4A4266AC983A">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="keywords" content="CFergo, 时间线, 更新日志, CHANGELOG, 版本记录, CTF 工具箱">
+<meta name="author" content="HelloFlllag">
+<link rel="canonical" href="https://bots.lvlv.asia/timeline/">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="CFergo">
+<meta property="og:title" content="CFergo 时间线 · 版本更新日志">
+<meta property="og:description" content="CFergo 版本时间线：v1.0.0 → v1.0.1 → 项目更名 → v1.1.0 → 未发布。">
+<meta property="og:url" content="https://bots.lvlv.asia/timeline/">
+<link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="timeline.css">
+</head>
+<body class="tl-body">
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="../" aria-label="CFergo 首页">
+      <img src="../assets/icon.png" width="32" height="32" alt="">
+      <span>CFergo</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="../#features">功能</a>
+      <a href="../#screenshots">截图</a>
+      <a href="../#mcp">MCP</a>
+      <a href="../#docker">Docker</a>
+      <a href="../#download">下载</a>
+      <a href="../readme/">详细文档</a>
+      <a href="./" aria-current="page" class="active">时间线</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="container">
+  <header class="tl-head">
+    <p class="eyebrow">更新日志 · CHANGELOG</p>
+    <h1>CFergo 时间线</h1>
+    <p class="lead">从 v1.0.0 初始版本到 v1.1.0 Docker 容器与 Web 管理后台，再到正在开发中的 MCP 调用轨迹、记住我 30 天与自定义头像 —— 记录每一次版本演进。</p>
+  </header>
+  <ol class="tl-list">
+    <li class="tl-item current">
+      <span class="tl-dot" aria-hidden="true"></span>
+      <div class="tl-card">
+        <div class="tl-meta"><span class="tl-ver">未发布</span></div>
+        <h2>开发中</h2>
+        <section class="tl-sec"><h3>新增</h3><ul><li>MCP 调用轨迹：新增进程内 <code>call_tracker</code>（最近 2000 条，参数脱敏并裁剪）， 记录每次工具调用的调用者（session / 客户端 / UA）、工具、op、参数摘要、 成败与耗时；新增只读端点 <code>GET /__traces</code>（受 Bearer 鉴权保护）与 <code>cn_help(op=&quot;traces&quot;)</code> 查询 op，桌面端 MCP 服务页同步展示调用轨迹。</li><li>Web 管理后台新增「调用轨迹」页（<code>/traces</code>）与 <code>GET /api/traces</code>， 对接 MCP 的 <code>/__traces</code>：展示调用者汇总、调用明细与参数，可按 session_id / 工具 / op / 结果筛选，支持 5 秒自动刷新。</li><li>Web 管理后台登录页新增「记住我 30 天」：勾选后签发 HS256 JWT Cookie （<code>cfergo_ui_remember</code>，HttpOnly + SameSite=Lax，30 天有效，签名密钥持久化 在 <code>webui.jwt_secret</code>），会话 Cookie 过期后仍可免登录；登出或修改密码后立即失效。</li><li>Web 管理后台支持自定义头像：点击头像打开居中账号弹窗，选择图片后前端自动裁剪 缩放为 256×256（PNG / JPG / WebP / GIF，≤512 KB）并以 data URL 保存到 <code>webui.avatar</code>，未设置时回退为用户名首字母。</li></ul></section><section class="tl-sec"><h3>变更</h3><ul><li>项目主页（bots.lvlv.asia）新增「详细文档」页（<code>/readme/</code>）：由 <code>scripts/build_readme_page.py</code> 从 README.md 生成静态页（左侧文档目录 + 正文渲染），首页导航与页脚加入口、sitemap 增加条目，并补齐站点缺失的 4 张截图资源。</li><li>重构 README.md：参照 CipherForge 文档结构，改为「功能概览（入口表 + 截图）→ 工具清单（65 个工具按入口/分类统计）→ 密码学 / Web 安全 / Misc 工具明细 → 工具风险分级 → 环境要求 → 安装与运行（GUI / 打包 / Docker / CLI / 配置与数据存储）→ 目录结构 → MCP 服务与 Web 管理后台 → 密钥与配置说明 → 已知限制与安全说明 → 开发测试 → 开源协议 → 贡献」，补齐实际注册的 65 个工具与 17 个 MCP 工具组（291 op）信息。</li><li>Web 管理后台移除侧边栏「修改密码」页面与导航入口：点击头像（窄屏为右上角头像） 弹出居中的账号设置表单（自定义头像 + 修改管理员密码），旧 <code>/security</code> 路径 重定向回首页；修改密码成功后仍注销全部会话并要求重新登录。</li><li>同步更新 <code>docker/README.md</code>、<code>README.md</code>、MCP 契约文档与 <code>CHANGELOG</code>。</li><li>Web 管理后台按 Apple HIG 风格重新设计，支持跟随系统切换浅色 / 深色外观， 窄屏下侧边栏转为底部标签栏；移除侧边栏 <code>brand-logo</code>。</li><li>桌面端移除：原神壁纸、智能翻译、键盘模拟、HTTP 请求器四项工具。 HTTP 请求器的底层 <code>lib.http_requester</code> 与 MCP <code>cn_requester</code> 保留， 仅移除桌面 UI 页面及其专属控件。</li><li>MCP <code>cn_llm</code> 移除翻译相关 op（翻译 / 语言判断 / 目标语言）， op 总数 293 → 290；桌面工具数量 69 → 65。</li><li>同步更新 README、AGENT_README、MCP 契约文档与新增工具指南。</li></ul></section>
+      </div>
+    </li>
+    <li class="tl-item">
+      <span class="tl-dot" aria-hidden="true"></span>
+      <div class="tl-card">
+        <div class="tl-meta"><span class="tl-ver">v1.1.0</span><time class="tl-date">2027-01-01</time></div>
+        <h2>Docker 容器与 Web 管理后台</h2>
+        <section class="tl-sec"><h3>新增</h3><ul><li>新增 Docker 镜像与 <code>docker-compose.yml</code>：容器默认启动 MCP streamable-http 服务（<code>0.0.0.0:8000</code>，Bearer 鉴权）和 Web 管理后台 （<code>0.0.0.0:8080</code>）。</li><li>新增 Web 管理后台：管理员密码登录、服务端会话（HttpOnly + SameSite=Lax）、连续失败锁定；支持查看 / 生成 / 自定义 / 删除 MCP API 密钥池、按工具组启用或禁用 MCP 接口、登录后修改密码。</li><li>首次启动生成随机管理员密码并输出到容器日志；密码仅保存 PBKDF2-SHA256 摘要与随机盐；支持通过 <code>CFERGO_UI_PASSWORD</code> 重置； 配置持久化到容器 <code>/data</code>（<code>/data/CFergo/config.json</code>）。</li><li>保存密钥或工具组后自动重启 MCP 子进程使配置生效；新增 <code>/healthz</code> 健康检查与 <code>/api/status</code> 状态接口。</li><li>新增 <code>docker/Dockerfile</code>、<code>docker/requirements.txt</code>、<code>docker/webui/</code>、 <code>docker/README.md</code> 与 <code>.dockerignore</code>。</li></ul></section><section class="tl-sec"><h3>修复</h3><ul><li>MCP 健康信息中的 <code>tool_count</code> / <code>op_count</code> 改为反映实际注册的工具组， 而非完整工具清单。</li><li>Web 后台来源校验兼容反向代理改写 Host、<code>Origin: null</code> 与 <code>Sec-Fetch-Site</code>，避免同源登录被误报为跨站请求；明确跨站请求仍拒绝。</li></ul></section><section class="tl-sec"><h3>变更</h3><ul><li>版本号升至 1.1.0，同步更新应用版本资源、Windows 应用清单与 MCP 契约文档。</li><li>README 增加 Docker 部署说明入口。</li></ul></section>
+      </div>
+    </li>
+    <li class="tl-item">
+      <span class="tl-dot" aria-hidden="true"></span>
+      <div class="tl-card">
+        <div class="tl-meta"><span class="tl-ver">项目更名（CFergo）</span></div>
+        <h2></h2>
+        <section class="tl-sec"><ul><li>优化 Agent 面向接口与 MCP 管理：工具组增加 MCP 工具注解与 meta； 错误信封增加 <code>retryable</code>；<code>cn_help</code> 增加 <code>health</code> op 与 <code>op_risks</code>； HTTP 模式增加 <code>/__health</code> 与 <code>cfergo://health</code> 资源； 非回环监听且无 Bearer Token 时拒绝启动；GUI 增加启动预检、端口占用识别、 服务版本/工具数显示、配置变更自动重启与默认宿主配置生成。</li><li>代码仓库指向 <code>https://github.com/HelloFlllag/CFergo</code>；关于页仓库入口、 README 链接与默认更新清单地址（<code>main</code> 分支 <code>version.json</code>）同步更新。</li><li>项目由 <code>28zenro</code> 更名为 <strong>CFergo</strong>：应用名、窗口标题/界面文案、可执行文件名 （<code>CFergo.exe</code> / <code>CFergoMcp.exe</code>）、PyInstaller spec、MCP 包名 （<code>cfergo_mcp</code>）、资源 URI（<code>cfergo://</code>）与 MCP 服务器名称同步更新。</li><li>配置目录改为 <code>%APPDATA%/CFergo</code>；首次启动时自动从旧 <code>%APPDATA%/28zenro</code> 复制已有配置，不覆盖新目录中已存在的配置。</li><li>启动时在控制台输出 <strong>CFergo</strong> ASCII 艺术字（GUI 与 CLI 均输出；CLI 的 <code>--json</code> 模式保持纯 JSON 输出）。</li></ul></section>
+      </div>
+    </li>
+    <li class="tl-item">
+      <span class="tl-dot" aria-hidden="true"></span>
+      <div class="tl-card">
+        <div class="tl-meta"><span class="tl-ver">v1.0.1</span><time class="tl-date">2027-01-01</time></div>
+        <h2>工程化迭代</h2>
+        <section class="tl-sec"><h3>新增</h3><ul><li>新增 GitHub Actions CI：Ubuntu / Windows + Python 3.12，执行 ruff、字节码编译、 版本一致性校验与带覆盖率门槛的完整测试。</li><li>新增 <code>pyproject.toml</code>（ruff / pytest / coverage 配置）、<code>requirements-dev.txt</code>、 <code>.pre-commit-config.yaml</code> 与 <code>scripts/check_version.py</code>。</li><li>关于页新增「版本更新」卡片：可保存 <code>version.json</code> 地址并在后台检查更新； 支持环境变量 <code>CFERGO_UPDATE_MANIFEST_URL</code> 覆盖，未配置时给出明确提示。</li><li>新增更新检查器、代理池、RSA 攻击补充测试，测试总数提升至 176 项。</li><li>新增 <code>THIRD_PARTY_NOTICES.md</code>、<code>mcp/plugins/README.md</code> 与 <code>version.json.example</code>。</li><li>新增 <code>.gitattributes</code>，规范项目自有源码换行符。</li><li>打赏弹窗与关于页改用 <code>static/IMG_2470.JPG</code>（微信）与 <code>static/IMG_2471.JPG</code>（支付宝）两张原图，等比展示。</li></ul></section><section class="tl-sec"><h3>修复</h3><ul><li>修复会话追踪裁剪边界在 Windows 粗粒度时钟下测试失败的问题。</li><li>修复 <code>requirements.txt</code> 中不存在的包名 <code>qfluentwidgets</code>，改为 <code>PySide6-Fluent-Widgets</code>。</li><li>修复 4 个 PyInstaller spec 引用不存在的 <code>lib/img</code> 数据路径的问题。</li><li>打包产物统一嵌入 <code>static/favicon_256.ico</code>、<code>version_info.txt</code> 版本资源与 <code>static/CFergo.manifest</code> 清单；GUI 与 MCP 两个 exe 均带图标和版本信息。</li><li>关于页与启动画面显示 <code>static/</code> 应用图标；<code>main.py</code> 图标查找优先使用现有 256 尺寸。</li><li>关于页、启动画面与侧边栏 header 的产品名旁均使用圆形应用图标。</li><li>统一 MCP 版本号与契约文档版本为 <code>1.0.1</code>，契约生成统一输出 LF。</li></ul></section><section class="tl-sec"><h3>变更</h3><ul><li><code>AGENT_READEME.md</code> 更名为 <code>AGENT_README.md</code>。</li><li>README 工具数量更新为 69，并补充开发、测试、发布、更新源与第三方许可说明。</li><li>同步工作区中待办、SQL 格式化、品牌页、任务状态、MCP HTTP 鉴权与会话追踪等改动。</li><li>清理 OneForAll 历史扫描产物、Python 缓存与重复字典副本。</li></ul></section>
+      </div>
+    </li>
+    <li class="tl-item">
+      <span class="tl-dot" aria-hidden="true"></span>
+      <div class="tl-card">
+        <div class="tl-meta"><span class="tl-ver">v1.0.0</span></div>
+        <h2>初始版本</h2>
+        <section class="tl-sec"><ul><li>46 个 CTF 编解码 / 密码学 / Web 信息收集 / Misc 工具首次发布。</li></ul></section>
+      </div>
+    </li>
+  </ol>
+</main>
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p><strong>CFergo</strong> · CTF 编解码 / 密码学工具箱</p>
+    <p class="footer-links">
+      <a href="../">项目主页</a>
+      <a href="../readme/">详细文档</a>
+      <a href="../sitemap/">站点地图</a>
+      <a href="https://github.com/HelloFlllag/CFergo" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/HelloFlllag/CFergo/releases" target="_blank" rel="noopener">Releases</a>
+    </p>
+    <p class="footer-note">Apache License 2.0 · 仅用于 CTF 竞赛、授权安全测试与教学研究</p>
+  </div>
+</footer>
+<script src="../app.js"></script>
+</body>
+</html>

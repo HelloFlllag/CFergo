@@ -29,6 +29,7 @@ HEADER = """<header class="site-header">
       <a href="../#docker">Docker</a>
       <a href="../#download">下载</a>
       <a href="./" aria-current="page" class="active">详细文档</a>
+      <a href="../timeline/">时间线</a>
     </nav>
   </div>
 </header>"""
@@ -38,6 +39,8 @@ FOOTER = """<footer class="site-footer">
     <p><strong>CFergo</strong> · CTF 编解码 / 密码学工具箱</p>
     <p class="footer-links">
       <a href="../">项目主页</a>
+      <a href="../timeline/">时间线</a>
+      <a href="../sitemap/">站点地图</a>
       <a href="https://github.com/HelloFlllag/CFergo" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/HelloFlllag/CFergo/issues" target="_blank" rel="noopener">Issues</a>
       <a href="https://github.com/HelloFlllag/CFergo/releases" target="_blank" rel="noopener">Releases</a>

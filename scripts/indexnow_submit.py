@@ -27,6 +27,9 @@ KEY = "7d026415f2fd9bf726ab4b59f59ad390"
 ENDPOINT = "https://api.indexnow.org/indexnow"
 DEFAULT_URLS = [
     "https://bots.lvlv.asia/",
+    "https://bots.lvlv.asia/readme/",
+    "https://bots.lvlv.asia/timeline/",
+    "https://bots.lvlv.asia/sitemap/",
     "https://bots.lvlv.asia/downloads/CFergo-1.1.0-win-x64.zip",
 ]
 
