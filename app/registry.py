@@ -779,7 +779,7 @@ def _build_registry() -> tuple[ToolSpec, ...]:
     tools.append(ToolSpec(
         id="mcp_server", name="MCP 服务", category=CATEGORY_MCP,
         kind=KIND_PAGE,
-        description="管理 28zenro MCP HTTP 服务：启动 / 停止 / 重启、"
+        description="管理 CFergo MCP HTTP 服务：启动 / 停止 / 重启、"
                     "状态检测与实时日志",
         page="app.pages.mcp_server_page:McpServerPage",
     ))

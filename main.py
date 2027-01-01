@@ -26,9 +26,12 @@ def _icon_path() -> Path | None:
 
 
 def main() -> int:
+    from app.banner import print_banner
+
+    print_banner()
     app = QApplication(sys.argv)
-    app.setApplicationName("28zenro")
-    app.setOrganizationName("28zenro")
+    app.setApplicationName("CFergo")
+    app.setOrganizationName("CFergo")
 
 
     icon_file = _icon_path()

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """MCP 服务状态管理页。
 
-管理 28zenro 的 MCP HTTP（streamable-http）长驻服务：
+管理 CFergo 的 MCP HTTP（streamable-http）长驻服务：
 - 配置监听地址 / 端口（持久化到 store 的 ``mcp_server`` 节）；
 - 启动 / 停止 / 重启服务进程（``python mcp/server.py --http``）；
 - 实时状态检测（端口是否监听 + 进程是否存活）；
@@ -636,7 +636,7 @@ class McpServerPage(QWidget):
         mcp_dir = msc.project_root() / "mcp"
         if str(mcp_dir) not in sys.path:
             sys.path.insert(0, str(mcp_dir))
-        return importlib.import_module("28zenro_mcp.auth")
+        return importlib.import_module("cfergo_mcp.auth")
 
     def _current_tokens(self) -> list[str]:
         cfg = self.store.get("mcp_server", default={}) or {}

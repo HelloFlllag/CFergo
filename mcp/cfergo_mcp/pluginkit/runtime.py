@@ -46,7 +46,7 @@ def python_runtime() -> tuple[bool, str | None, str]:
     返回 ``(可用?, 解释器路径或 None, 来源说明)``：
 
     - dev：直接用当前解释器；
-    - frozen：按优先级 ``28ZENRO_PYTHON`` 环境变量 →
+    - frozen：按优先级 ``CFERGO_PYTHON`` 环境变量 →
       ``<exe 目录>/runtime/python/python.exe`` → ``<exe 目录>/runtime/python.exe``。
       主包默认不内置解释器（精简 1GB+ 瘦身的决定），带插件分支包 + 用户
       事后部署嵌入式 Python（如 python-3.12 embeddable）即可启用 sqlmap /
@@ -55,9 +55,9 @@ def python_runtime() -> tuple[bool, str | None, str]:
     """
     if not getattr(sys, "frozen", False):
         return True, sys.executable, "dev: 当前解释器（源码运行）"
-    env = str(os.environ.get("28ZENRO_PYTHON", "") or "").strip()
+    env = str(os.environ.get("CFERGO_PYTHON", "") or "").strip()
     if env and Path(env).is_file():
-        return True, env, "环境变量 28ZENRO_PYTHON"
+        return True, env, "环境变量 CFERGO_PYTHON"
     exe_dir = Path(sys.executable).resolve().parent
     candidates = (
         exe_dir / "runtime" / "python" / "python.exe",
@@ -109,7 +109,7 @@ class Plugin:
                         field="plugin",
                         hint="把嵌入式 Python（python-3.12 embeddable）解压到 "
                              "程序目录 runtime\\python\\（保证其 python.exe 可用），"
-                             "或设置环境变量 28ZENRO_PYTHON；"
+                             "或设置环境变量 CFERGO_PYTHON；"
                              "现状详情见 cn_plugin(op=\"doctor\")",
                     )
                 return [py_path, str(self.entry)] + [str(arg) for arg in args]

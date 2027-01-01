@@ -127,7 +127,7 @@ def _version(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
     except Exception:  # pragma: no cover - 插件层不可用时忽略
         pass
     return {
-        "server": "28zenro-mcp",
+        "server": "CFergo-mcp",
         "version": __version__,
         "python": sys.version.split()[0],
         "platform": platform.platform(),
@@ -150,7 +150,7 @@ def _version(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
 
 def _export(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
     return {
-        "server": "28zenro-mcp",
+        "server": "CFergo-mcp",
         "conventions": {
             "call": "<tool>(op=\"<op>\", params={...})",
             "envelope": {"ok": True, "tool": "…", "op": "…", "data": "…",

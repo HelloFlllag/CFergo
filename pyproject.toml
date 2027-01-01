@@ -20,7 +20,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["app", "lib", "mcp/28zenro_mcp"]
+source = ["app", "lib", "mcp/cfergo_mcp"]
 omit = [
     "*/__pycache__/*",
     "mcp/plugins/*",

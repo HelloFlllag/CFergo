@@ -3,7 +3,7 @@
 /app/**/*.py text eol=lf
 /lib/**/*.py text eol=lf
 /tests/**/*.py text eol=lf
-/mcp/28zenro_mcp/**/*.py text eol=lf
+/mcp/cfergo_mcp/**/*.py text eol=lf
 /mcp/tests/**/*.py text eol=lf
 /scripts/**/*.py text eol=lf
 /cli.py text eol=lf

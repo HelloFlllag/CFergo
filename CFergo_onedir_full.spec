@@ -1,16 +1,27 @@
 # -*- mode: python ; coding: utf-8 -*-
-# 28zenro v2 文件夹模式打包配置：输出 dist/28zenro/ 目录，
-# 启动快、无需解压，适合本地分发。
-# 运行：python -m PyInstaller 28zenro_onedir.spec --noconfirm
+# CFergo v2 【带插件分支版】文件夹打包配置：输出 dist/CFergo/ 目录。
+# 与精简版 CFergo_onedir.spec 的唯一差异 =
+# MCP 子进程 datas 额外携带 mcp/plugins（OneForAll / sqlmap / trufflehog
+# 等第三方工具，约 350MB）。作为分支版本单独打包、单独分发。
+# 运行：python -m PyInstaller CFergo_onedir_full.spec --noconfirm
+#           --distpath <目标目录> --workpath <构建临时目录>
 #
 # 目录里有两个 exe：
-# - 28zenro.exe     —— GUI 主程序（main.py，console=False）；
-# - 28zenroMcp.exe  —— MCP 服务子进程（mcp/mcp_server_entry.py，
+# - CFergo.exe     —— GUI 主程序（main.py，console=False）；
+# - CFergoMcp.exe  —— MCP 服务子进程（mcp/mcp_server_entry.py，
 #   console=True）。GUI 在冻结态用 sys.executable 拼
 #   ``<exe> mcp/server.py`` 是不可行的（只会再开一个 GUI 实例，
 #   QtWebEngine 缓存互相冲突），必须有独立的服务程序。
 #   两个 exe 共享同一个 ``_internal``（_MEIPASS），字典 /
 #   mcp/plugins 数据只需在 GUI 端打一份；MCP 端没有 Qt。
+#
+# 注意：带插件分支版里，python 型插件（sqlmap / OneForAll / FileSensor /
+# flaskcookie）在冻结态还需要一个**独立 Python 运行时**：
+#   - 把 python-3.12 embeddable zip 解压到 <exe 目录>/runtime/python/
+#     （保证 runtime/python/python.exe 存在），或
+#   - 设置环境变量 CFERGO_PYTHON 指向任意 python.exe。
+# 二进制型插件（trufflehog）开箱即用。
+# 可用 MCP 工具 cn_plugin(op="doctor") 实时检测并给出安装指引。
 
 a = Analysis(
     ['main.py'],
@@ -49,7 +60,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='28zenro',
+    name='CFergo',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -64,7 +75,7 @@ exe = EXE(
     entitlements_file=None,
     icon=['static/favicon_256.ico'],
     version='version_info.txt',
-    manifest='static/28zenro.manifest',
+    manifest='static/CFergo.manifest',
 )
 
 # --------------------------------------------------------------------------
@@ -74,33 +85,34 @@ am = Analysis(
     ['mcp/mcp_server_entry.py'],
     pathex=['mcp'],
     binaries=[],
-    # 精简版默认**不带** mcp/plugins（OneForAll 173MB + trufflehog 169MB 等
-    # 第三方工具，缺席时相关 op 报错但主功能无损）。带插件的分支版用
-    # 28zenro_onedir_full.spec（仅多这一条 datas）；
-    # 手工恢复：把源码 mcp/plugins 拷到 <包>/_internal/mcp/plugins。
-    datas=[],
+    # 分支版独有：随包携带 mcp/plugins 第三方工具。python 型插件
+    # （sqlmap / OneForAll / FileSensor / flaskcookie）在打包版还需要
+    # 独立 Python 运行时：<exe 目录>/runtime/python/python.exe（把
+    # python-3.12 embeddable 解压进去）或环境变量 CFERGO_PYTHON；
+    # 可用 cn_plugin(op="doctor") 检测，或看 cn_plugin(op="list")。
+    datas=[('mcp/plugins', 'mcp/plugins')],
     # ops / pluginkit 的子模块都是 importlib.import_module 动态加载的，
-    # 静态分析跟不到，必须显式携带；28zenro_mcp 顶层也要点名（wrapper
+    # 静态分析跟不到，必须显式携带；cfergo_mcp 顶层也要点名（wrapper
     # 里是函数内延迟导入）。
     hiddenimports=[
-        '28zenro_mcp',
-        '28zenro_mcp.bootstrap', '28zenro_mcp.cli',
-        '28zenro_mcp.contract', '28zenro_mcp.docgen',
-        '28zenro_mcp.envelope', '28zenro_mcp.selftest',
-        '28zenro_mcp.ops',
-        '28zenro_mcp.ops.help', '28zenro_mcp.ops.codec',
-        '28zenro_mcp.ops.data', '28zenro_mcp.ops.crypto',
-        '28zenro_mcp.ops.image', '28zenro_mcp.ops.web',
-        '28zenro_mcp.ops.requester', '28zenro_mcp.ops.scan',
-        '28zenro_mcp.ops.attack', '28zenro_mcp.ops.llm',
-        '28zenro_mcp.ops.misc', '28zenro_mcp.ops._helpers',
-        '28zenro_mcp.pluginkit',
-        '28zenro_mcp.pluginkit._paths', '28zenro_mcp.pluginkit.runtime',
-        '28zenro_mcp.pluginkit.generic', '28zenro_mcp.pluginkit.sqlmap',
-        '28zenro_mcp.pluginkit.trufflehog',
-        '28zenro_mcp.pluginkit.oneforall',
-        '28zenro_mcp.pluginkit.flaskcookie',
-        '28zenro_mcp.pluginkit.filesensor',
+        'cfergo_mcp',
+        'cfergo_mcp.bootstrap', 'cfergo_mcp.cli',
+        'cfergo_mcp.contract', 'cfergo_mcp.docgen',
+        'cfergo_mcp.envelope', 'cfergo_mcp.selftest',
+        'cfergo_mcp.ops',
+        'cfergo_mcp.ops.help', 'cfergo_mcp.ops.codec',
+        'cfergo_mcp.ops.data', 'cfergo_mcp.ops.crypto',
+        'cfergo_mcp.ops.image', 'cfergo_mcp.ops.web',
+        'cfergo_mcp.ops.requester', 'cfergo_mcp.ops.scan',
+        'cfergo_mcp.ops.attack', 'cfergo_mcp.ops.llm',
+        'cfergo_mcp.ops.misc', 'cfergo_mcp.ops._helpers',
+        'cfergo_mcp.pluginkit',
+        'cfergo_mcp.pluginkit._paths', 'cfergo_mcp.pluginkit.runtime',
+        'cfergo_mcp.pluginkit.generic', 'cfergo_mcp.pluginkit.sqlmap',
+        'cfergo_mcp.pluginkit.trufflehog',
+        'cfergo_mcp.pluginkit.oneforall',
+        'cfergo_mcp.pluginkit.flaskcookie',
+        'cfergo_mcp.pluginkit.filesensor',
     ],
     hookspath=[],
     hooksconfig={},
@@ -128,7 +140,7 @@ exem = EXE(
     am.scripts,
     [],
     exclude_binaries=True,
-    name='28zenroMcp',
+    name='CFergoMcp',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -137,7 +149,7 @@ exem = EXE(
     runtime_tmpdir=None,
     # console=True：stdout/stderr 走管道回传 GUI 日志区；GUI 侧 Popen 用
     # CREATE_NO_WINDOW 拉起，不会弹出黑窗。它同时方便手工执行
-    # ``28zenroMcp.exe --selftest`` 做打包自检。
+    # ``CFergoMcp.exe --selftest`` 做打包自检。
     console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -146,7 +158,7 @@ exem = EXE(
     entitlements_file=None,
     icon=['static/favicon_256.ico'],
     version='version_info.txt',
-    manifest='static/28zenro.manifest',
+    manifest='static/CFergo.manifest',
 )
 
 coll = COLLECT(
@@ -159,5 +171,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='28zenro',
+    name='CFergo',
 )

@@ -15,15 +15,15 @@ _MCP_DIR = Path(__file__).resolve().parent.parent
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 
-# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+# 模块名以数字开头（cfergo_mcp），不能用 from 语法，改用 importlib 动态导入。
 import importlib
-_contract = importlib.import_module("28zenro_mcp.contract")
-_ops = importlib.import_module("28zenro_mcp.ops")
+_contract = importlib.import_module("cfergo_mcp.contract")
+_ops = importlib.import_module("cfergo_mcp.ops")
 RISKS = _contract.RISKS
 TYPES = _contract.TYPES
 audit = _contract.audit
 validate = _contract.validate
-ToolError = importlib.import_module("28zenro_mcp.envelope").ToolError
+ToolError = importlib.import_module("cfergo_mcp.envelope").ToolError
 GROUPS = _ops.GROUPS
 IMPORT_ERRORS = _ops.IMPORT_ERRORS
 total_ops = _ops.total_ops
@@ -113,7 +113,7 @@ class TestDependencyAndExamples(unittest.TestCase):
         param = next(p for p in spec.params if p.name == "technique")
         self.assertEqual(param.coerce("BEU"), "BEU")
         self.assertEqual(param.coerce("beu"), "beu")
-        sqlmap = importlib.import_module("28zenro_mcp.pluginkit.sqlmap")
+        sqlmap = importlib.import_module("cfergo_mcp.pluginkit.sqlmap")
         self.assertEqual(sqlmap._normalize_technique("beu"), "BEU")
         with self.assertRaises(ToolError):
             sqlmap._normalize_technique("BEUX")

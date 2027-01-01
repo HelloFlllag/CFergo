@@ -9,7 +9,7 @@ from pathlib import Path
 _MCP_DIR = Path(__file__).resolve().parents[1]
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
-tracker = importlib.import_module("28zenro_mcp.session_tracker")
+tracker = importlib.import_module("cfergo_mcp.session_tracker")
 
 
 def _clear():

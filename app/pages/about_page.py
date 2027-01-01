@@ -182,12 +182,12 @@ class AboutPage(QWidget):
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
         title_col.addWidget(self._heading("关于项目"))
-        title_col.addWidget(self._caption("28zenro · CTF 编解码 / 密码学工具箱"))
+        title_col.addWidget(self._caption("CFergo · CTF 编解码 / 密码学工具箱"))
         header.addLayout(title_col)
         header.addStretch(1)
         layout.addLayout(header)
         layout.addWidget(self._caption(
-            "28zenro 是面向 CTF 比赛与日常安全测试的 Hello World 编解码 / "
+            "CFergo 是面向 CTF 比赛与日常安全测试的 Hello World 编解码 / "
             "密码学工具箱，把密码 Fuzz / Base / ROT / 哈希 / 进制 / 字符串处理 / "
             "凯撒猪圈 / JWT / 智能翻译 / 键盘模拟 / MD5 爆破 / 图片工具 / "
             "压缩包分析 / 主机探针 / 源码泄露与目录爆破 / 端口爆破 / MySQL 爆破 / 局域网传输等常用工具整合进一个单窗体应用，"

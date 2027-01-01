@@ -1,4 +1,4 @@
-# 28zenro 新增工具/方法完整流程
+# CFergo 新增工具/方法完整流程
 
 > 以「原神随机壁纸」为实例。项目已完成「插槽化」改造：新增任何工具（纯函数型
 > 或页面型）都**只需写一个文件**，无需改主仓库代码。本文档分「页面型工具」和
@@ -16,7 +16,7 @@ lib/xxx.py               ← 纯函数层（真正的"方法"逻辑，禁止 imp
    ├─→ app/registry.py    @tool 装饰器 / ToolSpec 登记 → 自动发现
    ├─→ app/main_window.py 遍历 REGISTRY 自动实例化页面 → 侧边栏/首页显示
    ├─→ cli.py             @_register("id") → 命令行子命令（可选）
-   └─→ mcp/28zenro_mcp/ops/  make_op(...) → MCP op（可选，给 Agent 调用）
+   └─→ mcp/cfergo_mcp/ops/  make_op(...) → MCP op（可选，给 Agent 调用）
 ```
 
 **关键设计：插槽机制**
@@ -245,11 +245,11 @@ def _cmd_gens_wallpaper(parser: argparse.ArgumentParser):
 
 ### MCP 工具（`mcp/server.py`）
 
-MCP 能力不再用 `@mcp.tool()` 单独注册，而是在 `mcp/28zenro_mcp/ops/`
+MCP 能力不再用 `@mcp.tool()` 单独注册，而是在 `mcp/cfergo_mcp/ops/`
 里按「一个组一个工具、一个函数一个 op」声明（唯一事实来源，契约文档自动生成）：
 
 ```python
-# mcp/28zenro_mcp/ops/misc.py
+# mcp/cfergo_mcp/ops/misc.py
 from ..contract import Group, flt, make_op
 
 OPS = [

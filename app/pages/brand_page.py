@@ -271,7 +271,7 @@ class BrandPage(QWidget):
 
         text = QVBoxLayout()
         text.setSpacing(4)
-        title = QLabel("28zenro")
+        title = QLabel("CFergo")
         title.setObjectName("title")
         text.addWidget(title)
         subtitle = QLabel("Hello World CTF 编解码与密码学工具箱")

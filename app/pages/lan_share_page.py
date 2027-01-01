@@ -385,7 +385,7 @@ class LanSharePage(QWidget):
     # ------------------------------------------------------------------ 配置
     def _restore_config(self) -> None:
         cfg = self.store.get("lan_share", default={}) or {}
-        self.name_edit.setText(str(cfg.get("service_name") or "28zenro 共享"))
+        self.name_edit.setText(str(cfg.get("service_name") or "CFergo 共享"))
         try:
             self.port_spin.setValue(int(cfg.get("port") or 0))
         except (TypeError, ValueError):
@@ -394,7 +394,7 @@ class LanSharePage(QWidget):
 
     def _save_config(self) -> None:
         """把服务名 / 端口 / 通知开关写回 config.json。"""
-        self.store.setv(self.name_edit.text().strip() or "28zenro 共享",
+        self.store.setv(self.name_edit.text().strip() or "CFergo 共享",
                         "lan_share", "service_name")
         self.store.setv(int(self.port_spin.value()), "lan_share", "port")
         self.store.setv(self.notify_check.isChecked(), "lan_share", "notify")
@@ -427,7 +427,7 @@ class LanSharePage(QWidget):
             return
 
         server = lan_share.ShareServer(
-            service_name=self.name_edit.text().strip() or "28zenro 共享",
+            service_name=self.name_edit.text().strip() or "CFergo 共享",
             port=int(self.port_spin.value()),
             root=self._storage_root,
             on_event=self._bridge.event.emit,

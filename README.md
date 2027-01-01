@@ -1,4 +1,4 @@
-# 28zenro
+# CFergo
 
 Hello World CTF 编解码 / 密码学工具箱 —— 把比赛中高频用到的编解码、哈希、国密、进制转换、
 字符串处理、古典密码、JWT、图片隐写、压缩包分析、Web 信息收集、局域网传输等
@@ -681,10 +681,10 @@ CLI 与 GUI 共用同一套 `lib` 纯函数与全局代理池配置（`config.js
 打包（可选）：
 
 ```bash
-pyinstaller 28zenro.spec --noconfirm
+pyinstaller CFergo.spec --noconfirm
 ```
 
-产物为单文件 `dist/28zenro.exe`，图标与内置字典随包分发。
+产物为单文件 `dist/CFergo.exe`，图标与内置字典随包分发。
 
 ## 开发、测试与发布
 
@@ -698,8 +698,8 @@ python -m pip install -r requirements-dev.txt
 
 ```bash
 python -m pytest --cov --cov-report=term-missing   # 主项目 + MCP 测试与覆盖率
-python -m ruff check app lib cli.py main.py mcp/28zenro_mcp tests mcp/tests
-python -m compileall -q app lib cli.py main.py mcp/28zenro_mcp
+python -m ruff check app lib cli.py main.py mcp/cfergo_mcp tests mcp/tests
+python -m compileall -q app lib cli.py main.py mcp/cfergo_mcp
 python scripts/check_version.py                     # 校验各处版本号一致
 ```
 
@@ -710,7 +710,7 @@ CI 配置见 `.github/workflows/ci.yml`，在 Ubuntu / Windows 的 Python 3.12 �
 
 自动更新使用 `version.json` 清单（模板见 `version.json.example`）。
 可在「关于 → 版本更新」中填写清单地址，或通过环境变量
-`ZENRO_UPDATE_MANIFEST_URL` 指定；留空时不会发起网络请求，并会给出明确提示。
+`CFERGO_UPDATE_MANIFEST_URL` 指定；留空时不会发起网络请求，并会给出明确提示。
 
 ### 第三方插件与许可
 

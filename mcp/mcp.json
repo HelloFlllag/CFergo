@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "28zenro": {
+    "CFergo": {
       "command": "python",
       "args": ["D:/Code/pythonCode/CTFcrypto/mcp/server.py"],
       "env": {

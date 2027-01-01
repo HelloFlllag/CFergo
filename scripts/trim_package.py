@@ -3,7 +3,7 @@
 
 用法::
 
-    python scripts/trim_package.py <发布目录>          # <目录>/28zenro 或其父目录都行
+    python scripts/trim_package.py <发布目录>          # <目录>/CFergo 或其父目录都行
     python scripts/trim_package.py D:\\Cod​e\\pythonCode\\release\\V1.0.3
 
 裁剪项（全部是运行时用不到的冗余）：
@@ -29,13 +29,13 @@ from pathlib import Path
 
 
 def _locate_base(arg: str) -> Path:
-    """接受 ..\\V1.0.3 或 ..\\V1.0.3\\28zenro，定位到 <发布目录>/28zenro。"""
+    """接受 ..\\V1.0.3 或 ..\\V1.0.3\\CFergo，定位到 <发布目录>/CFergo。"""
     p = Path(arg).resolve()
-    if (p / "28zenro.exe").is_file():
+    if (p / "CFergo.exe").is_file():
         return p
-    if (p / "28zenro" / "28zenro.exe").is_file():
-        return p / "28zenro"
-    raise SystemExit(f"找不到发布目录（没有 28zenro.exe）：{arg}")
+    if (p / "CFergo" / "CFergo.exe").is_file():
+        return p / "CFergo"
+    raise SystemExit(f"找不到发布目录（没有 CFergo.exe）：{arg}")
 
 
 def _rmtree(path: Path) -> int:

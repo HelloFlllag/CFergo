@@ -4,7 +4,7 @@
 约定
 ----
 - 本服务**只读**配置：使用 :class:`app.store.SettingsStore` 读取
-  ``%APPDATA%/28zenro/config.json``（与 GUI / CLI 共享），从不写回；
+  ``%APPDATA%/CFergo/config.json``（与 GUI / CLI 共享），从不写回；
 - 配置缺失或 ``app`` 包不可用时自动降级为内置默认值，工具仍可用；
 - 一切日志写 stderr。stdio 传输下 stdout 专用于 MCP 协议帧，绝不能污染。
 """
@@ -47,7 +47,7 @@ ensure_paths()
 def log(message: str) -> None:
     """统一的进度日志出口：stderr + 前缀，绝不写 stdout。"""
     try:
-        print(f"[28zenro] {message}", file=sys.stderr, flush=True)
+        print(f"[CFergo] {message}", file=sys.stderr, flush=True)
     except Exception:  # pragma: no cover - 极端情况下日志失败不影响工具
         pass
 

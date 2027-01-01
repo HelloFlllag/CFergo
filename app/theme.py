@@ -68,9 +68,9 @@ class GitHubPalette:
     # ------------------------------------------------------------------
     # 界面文案（与颜色无关，挂在调色板上供界面层统一从 theme 取）
     # ------------------------------------------------------------------
-    UI_TITLE = "28zenro"
-    UI_HEADLINE = "28zenro"
-    UI_AUTH = "28zenro"
+    UI_TITLE = "CFergo"
+    UI_HEADLINE = "CFergo"
+    UI_AUTH = "CFergo"
     UI_BTN_CLEAR = "清空内容"
     UI_BTN_PASTE = "粘贴剪贴板"
     UI_BTN_COPY = "复制"

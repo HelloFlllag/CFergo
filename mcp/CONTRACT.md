@@ -1,6 +1,6 @@
-# 28zenro MCP 方法契约（v1.0.1）
+# CFergo MCP 方法契约（v1.0.1）
 
-> 本文件由 `python mcp/server.py --gen-docs` 从 `28zenro_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
+> 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
 工具组 17 个，op 合计 292 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
@@ -2686,7 +2686,7 @@ FileSensor 二次封装：爬目标站点并按爬取结果生成敏感文件探
 }
 ```
 
-3. 想要语义化 op → 在 `28zenro_mcp/pluginkit/` 加 `<插件>.py` 导出 `GROUP`，并把模块名加进该包的 `_MODULES`。
+3. 想要语义化 op → 在 `cfergo_mcp/pluginkit/` 加 `<插件>.py` 导出 `GROUP`，并把模块名加进该包的 `_MODULES`。
 
 ### 4.2 插件风险
 
@@ -2709,7 +2709,7 @@ FileSensor 二次封装：爬目标站点并按爬取结果生成敏感文件探
 - 必需：`mcp`（MCP SDK）、`requests`；
 - 可选：`Pillow`（cn_image）、`PyYAML`（指纹规则）、`node`（JSFuck 解码）；
 - 插件依赖：各插件自带 `requirements.txt`（sqlmap 纯标准库；OneForAll 需 `fire`/`tldextract` 等；FileSensor 需 `scrapy`；flaskcookie 需 `flask` + `itsdangerous`；TruffleHog 是独立 exe）；
-- 配置：读取 `%APPDATA%/28zenro/config.json`（与 GUI/CLI 共享），**只读不写**；缺失时回退内置默认值；
+- 配置：读取 `%APPDATA%/CFergo/config.json`（与 GUI/CLI 共享），**只读不写**；缺失时回退内置默认值；
 - 代理池：启动时把 `proxy_pool` 节装载进 `lib.proxy_pool` 全局单例，网络类工具自动复用；
 - 日志：全部写 stderr；stdio 传输下 stdout 只承载 MCP 协议帧。
 

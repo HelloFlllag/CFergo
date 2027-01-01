@@ -879,7 +879,7 @@ def to_text(result: dict[str, Any]) -> str:
         add(f"  {name}" + (f"  —— 依据：{reason}" if reason else ""))
 
     add("")
-    add("# 生成于 28zenro 参数爆破")
+    add("# 生成于 CFergo 参数爆破")
     return "\n".join(lines)
 
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""28zenro 更新检查器：从 GitHub 拉取 version.json 并做语义化版本判断。
+"""CFergo 更新检查器：从 GitHub 拉取 version.json 并做语义化版本判断。
 
 版本源约定（GitHub 仓库根目录或 Release 资产的 ``version.json``）：
 
@@ -9,7 +9,7 @@
       "latest": "1.0.2",          // 最新稳定版（语义化版本号，可带 v 前缀）
       "min_supported": "1.0.0",   // 最低支持升级的版本；低于它必须走全量重装
       "assets": {
-        "full":   { "url": "https://.../28zenro-1.0.2.zip", "sha256": "...", "size": 12345678 },
+        "full":   { "url": "https://.../CFergo-1.0.2.zip", "sha256": "...", "size": 12345678 },
         "patch":  { "url": "https://.../patch-1.0.1-1.0.2.zip", "sha256": "...", "size": 1234, "from": "1.0.1" }
       },
       "notes": "修复 xxx；新增 yyy",
@@ -17,7 +17,7 @@
     }
 
 本模块只负责「判断」，不负责「下载 / 安装」——真正替换文件由独立的
-安装器（28zenroInstaller）完成，避免「程序覆盖正在运行的 exe」这一经典死结。
+安装器（CFergoInstaller）完成，避免「程序覆盖正在运行的 exe」这一经典死结。
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from typing import Any
 #: 版本清单默认地址（GitHub 仓库根目录，主分支）
 DEFAULT_MANIFEST_URL = ""
 #: 环境变量覆盖（便于 CI / 便携版指定更新源）
-MANIFEST_ENV = "ZENRO_UPDATE_MANIFEST_URL"
+MANIFEST_ENV = "CFERGO_UPDATE_MANIFEST_URL"
 #: 配置键（SettingsStore 根键，GUI「关于 → 版本更新」写入）
 MANIFEST_CONFIG_KEY = "update_manifest_url"
 #: 请求超时（秒）

@@ -547,7 +547,7 @@ def _build_proxy_pool():
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="cli.py",
-        description="28zenro 命令行调度入口",
+        description="CFergo 命令行调度入口",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--json", action="store_true",
@@ -586,6 +586,10 @@ def main(argv: list[str] | None = None) -> int:
     _reconfigure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if not getattr(args, "json", False):
+        from app.banner import print_banner
+        print_banner()
 
     if not getattr(args, "command", None):
         parser.print_help()

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""28zenro MCP 服务器入口（stdio / HTTP）。
+"""CFergo MCP 服务器入口（stdio / HTTP）。
 
 基于项目 ``lib/`` 的全部纯逻辑能力，按「一个工具组一个 MCP 工具」暴露：
 
@@ -26,7 +26,7 @@
 ------------------------------------------
 PyPI 上的 MCP SDK 这个包本身就叫 ``mcp``。如果本目录也做成 ``mcp`` 包，
 `import mcp.server.fastmcp` 就会命中本地目录而不是 SDK。因此这里保持目录
-（而非包），真正的实现放在 ``mcp/28zenro_mcp/`` 里。
+（而非包），真正的实现放在 ``mcp/cfergo_mcp/`` 里。
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ _HERE = Path(__file__).resolve().parent           # .../CTFcrypto/mcp
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
-main = importlib.import_module("28zenro_mcp.cli").main
+# 模块名以数字开头（cfergo_mcp），不能用 from 语法，改用 importlib 动态导入。
+main = importlib.import_module("cfergo_mcp.cli").main
 
 if __name__ == "__main__":
     raise SystemExit(main())

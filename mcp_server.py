@@ -14,7 +14,7 @@ for _path in (str(_PROJECT_ROOT), str(_MCP_DIR)):
         sys.path.insert(0, _path)
 
 # 模块名以数字开头，只能动态导入。
-main = importlib.import_module("28zenro_mcp.cli").main
+main = importlib.import_module("cfergo_mcp.cli").main
 
 if __name__ == "__main__":
     raise SystemExit(main())

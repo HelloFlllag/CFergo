@@ -333,7 +333,7 @@ def make_op(fn: Callable[..., Any], summary: str,
 
 def custom_op(name: str, handler: Callable[[dict[str, Any], "Ctx"], Any],
               summary: str, params: Iterable[Param] = (), *,
-              module: str = "28zenro_mcp", **kwargs: Any) -> Op:
+              module: str = "cfergo_mcp", **kwargs: Any) -> Op:
     """构造自定义 op（返回元组整形 / 线程轮询 / 配置注入等场景）。"""
     return Op(name=name, summary=summary, params=tuple(params),
               handler=handler, module=module, **kwargs)

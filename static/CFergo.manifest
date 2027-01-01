@@ -2,11 +2,11 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity
       type="win32"
-      name="28zenro.app"
+      name="CFergo.app"
       version="1.0.1.0"
       processorArchitecture="*"/>
 
-  <description>28zenro - 网络安全工具箱</description>
+  <description>CFergo - 网络安全工具箱</description>
 
   <!-- 关键：声明以当前用户权限运行，不请求管理员权限（不触发 UAC 提权弹窗） -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">

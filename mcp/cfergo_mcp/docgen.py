@@ -26,11 +26,11 @@ RISK_LABELS = {
 
 
 # ---------------------------------------------------------------------------
-# 指南（资源 zenro://guide 也用它）
+# 指南（资源 cfergo://guide 也用它）
 # ---------------------------------------------------------------------------
 def render_guide() -> str:
     lines = [
-        "# 28zenro MCP 调用指南",
+        "# CFergo MCP 调用指南",
         "",
         "所有工具共用同一签名：",
         "",
@@ -85,7 +85,7 @@ def render_guide() -> str:
 # ---------------------------------------------------------------------------
 def contract_json(groups: Iterable[Group]) -> dict[str, Any]:
     return {
-        "server": "28zenro-mcp",
+        "server": "CFergo-mcp",
         "version": __version__,
         "project_root": str(PROJECT_ROOT),
         "conventions": {
@@ -158,9 +158,9 @@ def render_contract(groups: Iterable[Group]) -> str:
     groups = list(groups)
     total = sum(len(group.ops) for group in groups)
     lines: list[str] = [
-        f"# 28zenro MCP 方法契约（v{__version__}）",
+        f"# CFergo MCP 方法契约（v{__version__}）",
         "",
-        "> 本文件由 `python mcp/server.py --gen-docs` 从 `28zenro_mcp/ops/*.py` "
+        "> 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` "
         "的 op 声明自动生成。**改契约请改代码，不要手改本文。**",
         "",
         f"工具组 {len(groups)} 个，op 合计 {total} 个。所有 op 均直接复用 "
@@ -375,7 +375,7 @@ def render_contract(groups: Iterable[Group]) -> str:
         "- 插件依赖：各插件自带 `requirements.txt`（sqlmap 纯标准库；OneForAll 需 "
         "`fire`/`tldextract` 等；FileSensor 需 `scrapy`；flaskcookie 需 `flask` + "
         "`itsdangerous`；TruffleHog 是独立 exe）；",
-        "- 配置：读取 `%APPDATA%/28zenro/config.json`（与 GUI/CLI 共享），"
+        "- 配置：读取 `%APPDATA%/CFergo/config.json`（与 GUI/CLI 共享），"
         "**只读不写**；缺失时回退内置默认值；",
         "- 代理池：启动时把 `proxy_pool` 节装载进 `lib.proxy_pool` 全局单例，"
         "网络类工具自动复用；",
@@ -447,7 +447,7 @@ def _plugin_section() -> list[str]:
         "}",
         "```",
         "",
-        "3. 想要语义化 op → 在 `28zenro_mcp/pluginkit/` 加 `<插件>.py` 导出 "
+        "3. 想要语义化 op → 在 `cfergo_mcp/pluginkit/` 加 `<插件>.py` 导出 "
         "`GROUP`，并把模块名加进该包的 `_MODULES`。",
         "",
         "### 4.2 插件风险",

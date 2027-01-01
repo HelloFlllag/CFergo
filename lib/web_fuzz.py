@@ -734,7 +734,7 @@ def to_text(result: dict[str, Any]) -> str:
             + note)
 
     add("")
-    add("# 生成于 28zenro Web Fuzz")
+    add("# 生成于 CFergo Web Fuzz")
     return "\n".join(lines)
 
 

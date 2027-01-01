@@ -3,7 +3,7 @@
   "min_supported": "1.0.0",
   "assets": {
     "full": {
-      "url": "https://example.com/releases/28zenro-1.0.1-win.zip",
+      "url": "https://example.com/releases/CFergo-1.0.1-win.zip",
       "sha256": "在此填写安装包 SHA-256",
       "size": 0
     }

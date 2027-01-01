@@ -12,7 +12,7 @@ HTTP（streamable-http）模式一旦把 ``--host`` 设为非回环地址，任�
   ``/__sessions`` 等管理路由同样受保护；
 - stdio 模式不会挂载本中间件，零影响。
 
-密钥池与 GUI / CLI 共享配置：读取 ``%APPDATA%/28zenro/config.json`` 的
+密钥池与 GUI / CLI 共享配置：读取 ``%APPDATA%/CFergo/config.json`` 的
 ``mcp_server.auth_tokens``（字符串数组，由 GUI 的密钥池界面维护）。**只读**，
 本模块从不写回配置。兼容旧的单值字段 ``mcp_server.auth_token``：若新键缺失，
 自动把旧值纳入池中（迁移无需手工干预）。

@@ -3,22 +3,22 @@
 
 为什么需要单独一个入口
 ----------------------
-GUI（main.py）冻结后 ``sys.executable`` 是 ``28zenro.exe`` 本身，
+GUI（main.py）冻结后 ``sys.executable`` 是 ``CFergo.exe`` 本身，
 不能再拿它 ``<exe> mcp/server.py --http`` 去跑 Python 脚本 —— 那样等于
 再开一个 GUI 实例（表现：任务栏冒出第二个程序，QtWebEngine 缓存目录
 互相抢，报 ``Unable to move the cache: 拒绝访问``），MCP 服务永远起不来。
 
-因此打包配置（``28zenro_onedir.spec``）用本文件生成独立小进程
-``28zenroMcp.exe``（不含 Qt，启动快），``lib/mcp_server_control.py``
+因此打包配置（``CFergo_onedir.spec``）用本文件生成独立小进程
+``CFergoMcp.exe``（不含 Qt，启动快），``lib/mcp_server_control.py``
 在冻结态直接拉它：
 
 ::
 
-    28zenroMcp.exe --http --host 127.0.0.1 --port 8000
-    28zenroMcp.exe --selftest          # 打包自检（审计 + 冒烟）
+    CFergoMcp.exe --http --host 127.0.0.1 --port 8000
+    CFergoMcp.exe --selftest          # 打包自检（审计 + 冒烟）
 
 开发态仍然走 ``python mcp/server.py ...``，行为不变（两者最终都进
-``28zenro_mcp.cli.main``）。
+``cfergo_mcp.cli.main``）。
 """
 
 from __future__ import annotations
@@ -30,12 +30,12 @@ _HERE = Path(__file__).resolve().parent
 
 
 def main() -> int:
-    """把 ``mcp`` 目录挂进 ``sys.path`` 后转交 ``28zenro_mcp.cli``。"""
+    """把 ``mcp`` 目录挂进 ``sys.path`` 后转交 ``cfergo_mcp.cli``。"""
     if str(_HERE) not in sys.path:
         sys.path.insert(0, str(_HERE))
-    # 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+    # 模块名以数字开头（cfergo_mcp），不能用 from 语法，改用 importlib 动态导入。
     import importlib
-    cli_main = importlib.import_module("28zenro_mcp.cli").main
+    cli_main = importlib.import_module("cfergo_mcp.cli").main
 
     return int(cli_main())
 

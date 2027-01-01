@@ -50,23 +50,23 @@ def _check_spec_datas() -> list[str]:
 
 def _check_manifest_version(expected: str) -> str:
     """校验 Windows 应用清单版本号与项目版本一致（x.y.z.0）。"""
-    path = ROOT / "static" / "28zenro.manifest"
+    path = ROOT / "static" / "CFergo.manifest"
     if not path.exists():
         return ""
     match = re.search(r'version="(\d+)\.(\d+)\.(\d+)\.(\d+)"',
                       path.read_text(encoding="utf-8"))
     if not match:
-        return "static/28zenro.manifest: 未找到 version 属性"
+        return "static/CFergo.manifest: 未找到 version 属性"
     manifest_ver = ".".join(match.groups()[:3])
     if manifest_ver != expected:
-        return (f"static/28zenro.manifest: 版本 {manifest_ver} "
+        return (f"static/CFergo.manifest: 版本 {manifest_ver} "
                 f"与项目版本 {expected} 不一致")
     return ""
 
 
 def main() -> int:
     app_ver = _read_version_from_py(ROOT / "app" / "__init__.py")
-    mcp_ver = _read_version_from_py(ROOT / "mcp" / "28zenro_mcp" / "__init__.py")
+    mcp_ver = _read_version_from_py(ROOT / "mcp" / "cfergo_mcp" / "__init__.py")
     vi_ver, vi_str = _read_version_info(ROOT / "version_info.txt")
     ops_path = ROOT / "mcp" / "docs" / "ops.json"
     ops_ver = ""
@@ -76,7 +76,7 @@ def main() -> int:
     expected = app_ver
     checks = {
         "app/__init__.py": app_ver,
-        "mcp/28zenro_mcp/__init__.py": mcp_ver,
+        "mcp/cfergo_mcp/__init__.py": mcp_ver,
         "version_info.txt(filevers)": vi_ver,
         "version_info.txt(FileVersion)": vi_str,
         "mcp/docs/ops.json": ops_ver,

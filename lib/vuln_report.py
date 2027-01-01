@@ -189,7 +189,7 @@ def to_text(report: VulnReport) -> str:
                 add(f"    {k}: {v}")
 
     add("")
-    add("# 生成于 28zenro 漏洞扫描编排器")
+    add("# 生成于 CFergo 漏洞扫描编排器")
     return "\n".join(lines)
 
 
@@ -259,7 +259,7 @@ def to_markdown(report: VulnReport) -> str:
 
     add("---")
     add("")
-    add("*生成于 28zenro 漏洞扫描编排器*")
+    add("*生成于 CFergo 漏洞扫描编排器*")
     return "\n".join(lines)
 
 

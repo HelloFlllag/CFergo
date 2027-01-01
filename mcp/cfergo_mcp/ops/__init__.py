@@ -3,8 +3,8 @@
 
 新增工具组的步骤
 ----------------
-1. 在本目录新建 ``xxx.py``，用 :func:`~28zenro_mcp.contract.make_op` /
-   :func:`~28zenro_mcp.contract.custom_op` 声明 op，导出 ``GROUP``；
+1. 在本目录新建 ``xxx.py``，用 :func:`~cfergo_mcp.contract.make_op` /
+   :func:`~cfergo_mcp.contract.custom_op` 声明 op，导出 ``GROUP``；
 2. 把模块名加进 :data:`_MODULES`；
 3. 跑 ``python mcp/server.py --selftest``（契约审计 + 冒烟用例），
    再用 ``python mcp/server.py --gen-docs`` 重新生成 CONTRACT.md。

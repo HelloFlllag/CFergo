@@ -1,6 +1,6 @@
-# 28zenro — Agent 调用手册
+# CFergo — Agent 调用手册
 
-> 本文档面向 **AI Agent / 自动化脚本**，描述 28zenro 各工具的**调用方法、参数、返回类型与适用场景**。
+> 本文档面向 **AI Agent / 自动化脚本**，描述 CFergo 各工具的**调用方法、参数、返回类型与适用场景**。
 > 所有工具均为纯 Python 函数（位于 `lib/`），字符串进、结果出，不依赖任何 GUI。
 > 也可通过命令行入口 `cli.py` 直接拉起（见文末「CLI 调度入口」）。
 
@@ -579,7 +579,7 @@ python mcp/server.py --selftest     # 契约审计 + 冒烟（CI 用）
 ```json
 {
   "mcpServers": {
-    "28zenro": {
+    "CFergo": {
       "command": "python",
       "args": ["D:/Code/pythonCode/CTFcrypto/mcp/server.py"]
     }

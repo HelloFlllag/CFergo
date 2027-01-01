@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""28zenro_mcp —— 28zenro 的 MCP (Model Context Protocol) 服务端实现。
+"""cfergo_mcp —— CFergo 的 MCP (Model Context Protocol) 服务端实现。
 
 本包把项目 ``lib/`` 下的全部纯逻辑函数包装成 MCP 工具，向 Agent 宿主
 （Claude Desktop / Cursor / Cherry Studio / 自研客户端）暴露。

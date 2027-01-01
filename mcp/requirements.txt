@@ -1,4 +1,4 @@
-# 28zenro MCP 服务器依赖
+# CFergo MCP 服务器依赖
 # 安装：pip install -r mcp/requirements.txt
 #
 # 必需

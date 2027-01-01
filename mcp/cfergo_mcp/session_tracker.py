@@ -240,7 +240,7 @@ def mount(app) -> None:
     """把 ``/__sessions`` 状态 / 断开路由注册到 FastMCP 实例上（供 GUI 使用）。
 
     依赖 ``fastmcp.custom_route``。路由本身不校验身份，但实际部署时会被
-    :class:`~28zenro_mcp.auth.BearerAuthMiddleware` 统一保护（配置 token 后）。
+    :class:`~cfergo_mcp.auth.BearerAuthMiddleware` 统一保护（配置 token 后）。
     只在 HTTP 模式下由 ``cli.py`` 调用；stdio 模式无需也不会调用。
     """
     try:

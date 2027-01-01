@@ -718,7 +718,7 @@ def to_text(result: dict[str, Any]) -> str:
         for err in result["load_errors"]:
             add(f"  {err}")
 
-    add("# 生成于 28zenro 指纹探测")
+    add("# 生成于 CFergo 指纹探测")
     return "\n".join(lines)
 
 

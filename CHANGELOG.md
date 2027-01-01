@@ -2,6 +2,16 @@
 
 本项目遵循语义化版本号（主版本.次版本.补丁版本）。
 
+## 项目更名（CFergo）
+
+- 项目由 `28zenro` 更名为 **CFergo**：应用名、窗口标题/界面文案、可执行文件名
+  （`CFergo.exe` / `CFergoMcp.exe`）、PyInstaller spec、MCP 包名
+  （`cfergo_mcp`）、资源 URI（`cfergo://`）与 MCP 服务器名称同步更新。
+- 配置目录改为 `%APPDATA%/CFergo`；首次启动时自动从旧 `%APPDATA%/28zenro`
+  复制已有配置，不覆盖新目录中已存在的配置。
+- 启动时在控制台输出 **CFergo** ASCII 艺术字（GUI 与 CLI 均输出；CLI 的
+  `--json` 模式保持纯 JSON 输出）。
+
 ## v1.0.1 — 2027-01-01 工程化迭代
 
 ### 新增
@@ -11,7 +21,7 @@
 - 新增 `pyproject.toml`（ruff / pytest / coverage 配置）、`requirements-dev.txt`、
   `.pre-commit-config.yaml` 与 `scripts/check_version.py`。
 - 关于页新增「版本更新」卡片：可保存 `version.json` 地址并在后台检查更新；
-  支持环境变量 `ZENRO_UPDATE_MANIFEST_URL` 覆盖，未配置时给出明确提示。
+  支持环境变量 `CFERGO_UPDATE_MANIFEST_URL` 覆盖，未配置时给出明确提示。
 - 新增更新检查器、代理池、RSA 攻击补充测试，测试总数提升至 176 项。
 - 新增 `THIRD_PARTY_NOTICES.md`、`mcp/plugins/README.md` 与 `version.json.example`。
 - 新增 `.gitattributes`，规范项目自有源码换行符。
@@ -25,7 +35,7 @@
   `PySide6-Fluent-Widgets`。
 - 修复 4 个 PyInstaller spec 引用不存在的 `lib/img` 数据路径的问题。
 - 打包产物统一嵌入 `static/favicon_256.ico`、`version_info.txt` 版本资源与
-  `static/28zenro.manifest` 清单；GUI 与 MCP 两个 exe 均带图标和版本信息。
+  `static/CFergo.manifest` 清单；GUI 与 MCP 两个 exe 均带图标和版本信息。
 - 关于页与启动画面显示 `static/` 应用图标；`main.py` 图标查找优先使用现有 256 尺寸。
 - 关于页、启动画面与侧边栏 header 的产品名旁均使用圆形应用图标。
 - 统一 MCP 版本号与契约文档版本为 `1.0.1`，契约生成统一输出 LF。

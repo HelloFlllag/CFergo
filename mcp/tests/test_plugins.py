@@ -15,16 +15,16 @@ _MCP_DIR = Path(__file__).resolve().parent.parent
 if str(_MCP_DIR) not in sys.path:
     sys.path.insert(0, str(_MCP_DIR))
 
-# 模块名以数字开头（28zenro_mcp），不能用 from 语法，改用 importlib 动态导入。
+# 模块名以数字开头（cfergo_mcp），不能用 from 语法，改用 importlib 动态导入。
 import importlib
-Settings = importlib.import_module("28zenro_mcp.bootstrap").Settings
-Ctx = importlib.import_module("28zenro_mcp.contract").Ctx
-run_op = importlib.import_module("28zenro_mcp.contract").run_op
-_envelope = importlib.import_module("28zenro_mcp.envelope")
+Settings = importlib.import_module("cfergo_mcp.bootstrap").Settings
+Ctx = importlib.import_module("cfergo_mcp.contract").Ctx
+run_op = importlib.import_module("cfergo_mcp.contract").run_op
+_envelope = importlib.import_module("cfergo_mcp.envelope")
 ToolError = _envelope.ToolError
 mask_command_args = _envelope.mask_command_args
-GROUPS = importlib.import_module("28zenro_mcp.ops").GROUPS
-_runtime = importlib.import_module("28zenro_mcp.pluginkit.runtime")
+GROUPS = importlib.import_module("cfergo_mcp.ops").GROUPS
+_runtime = importlib.import_module("cfergo_mcp.pluginkit.runtime")
 PLUGINS = _runtime.PLUGINS
 get_plugin = _runtime.get_plugin
 run_plugin = _runtime.run_plugin

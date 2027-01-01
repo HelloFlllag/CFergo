@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-APP_NAME = "28zenro"
+APP_NAME = "CFergo"
+#: 更名前的旧数据目录（首次启动时自动复制旧配置）
+LEGACY_APP_NAMES = ("28zenro",)
 
 #: 全量默认配置。新键一律先登记在这里，保证旧配置文件缺键时可回退。
 DEFAULTS: dict = {
@@ -89,7 +92,7 @@ DEFAULTS: dict = {
     },
     # 局域网传输：服务名 / 监听端口（0 = 自动，开启后回写实际端口）/ 系统通知
     "lan_share": {
-        "service_name": "28zenro 共享",
+        "service_name": "CFergo 共享",
         "port": 0,
         "notify": True,
     },
@@ -247,15 +250,29 @@ DEFAULTS: dict = {
 }
 
 
-def _config_dir() -> Path:
-    """用户数据目录：Windows 用 %APPDATA%，其余平台用 ~/.config。"""
+def _config_dir_for(name: str) -> Path:
+    """按应用名计算用户数据目录：Windows 用 %APPDATA%，其余平台用 ~/.config。"""
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
-        return Path(base) / APP_NAME
+        return Path(base) / name
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP_NAME
+        return Path.home() / "Library" / "Application Support" / name
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / APP_NAME
+    return Path(base) / name
+
+
+def _config_dir() -> Path:
+    """当前应用用户数据目录。"""
+    return _config_dir_for(APP_NAME)
+
+
+def _legacy_config_file() -> Path | None:
+    """更名前的 config.json（存在则返回，用于首次启动迁移）。"""
+    for legacy in LEGACY_APP_NAMES:
+        candidate = _config_dir_for(legacy) / "config.json"
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -274,7 +291,19 @@ class SettingsStore:
     """config.json 的读写封装。"""
 
     def __init__(self, path: Path | None = None) -> None:
-        self.path = path or (_config_dir() / "config.json")
+        if path is not None:
+            self.path = Path(path)
+        else:
+            self.path = _config_dir() / "config.json"
+            # 首次以 CFergo 启动时，自动复制更名前（28zenro）的配置
+            if not self.path.exists():
+                legacy = _legacy_config_file()
+                if legacy is not None:
+                    try:
+                        self.path.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(legacy, self.path)
+                    except OSError:
+                        pass
         self._data: dict = {}
         self.load()
 

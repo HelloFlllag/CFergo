@@ -777,7 +777,7 @@ def _page_login(service_name: str, channel_names: list[str], error: str = "") ->
       <div class='row'><button type='submit'>加入频道</button></div>
     </form>
   </div>
-  <p class='sub'>密码由共享方在 28zenro 的「局域网传输」页提供，每次加入都需重新输入。</p>
+  <p class='sub'>密码由共享方在 CFergo 的「局域网传输」页提供，每次加入都需重新输入。</p>
 </div>
 """
     return _page(f"{service_name} · 加入频道", body)
@@ -853,7 +853,7 @@ class _ShareHTTPServer(ThreadingHTTPServer):
 class ShareRequestHandler(BaseHTTPRequestHandler):
     """ShareServer 的请求路由。全部状态经 ``self.server``（ShareServer）。"""
 
-    server_version = "28zenro-LanShare/1.0"
+    server_version = "CFergo-LanShare/1.0"
     protocol_version = "HTTP/1.0"
 
     # -- 基础 -------------------------------------------------------------
@@ -1254,9 +1254,9 @@ class ShareRequestHandler(BaseHTTPRequestHandler):
 class ShareServer:
     """局域网共享服务：绑定端口起 ``ThreadingHTTPServer`` 后台线程。"""
 
-    def __init__(self, service_name: str = "28zenro 共享", port: int = 0,
+    def __init__(self, service_name: str = "CFergo 共享", port: int = 0,
                  root=None, on_event=None, max_upload: int = MAX_UPLOAD_BYTES) -> None:
-        self.service_name = str(service_name or "").strip() or "28zenro 共享"
+        self.service_name = str(service_name or "").strip() or "CFergo 共享"
         self._want_port = int(port or 0)
         self.state = ShareState(Path(root) if root else Path("output") / "lan_share")
         self.max_upload = int(max_upload)

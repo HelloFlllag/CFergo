@@ -1,6 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# 28zenro v2 打包配置：PySide6 + QFluentWidgets 单文件 exe
-# 入口 main.py；static 随包（标题栏图标）；.env 已弃用不再打入。
+
 
 a = Analysis(
     ['main.py'],
@@ -13,24 +12,21 @@ a = Analysis(
     runtime_hooks=[],
     excludes=[],
     noarchive=False,
-    optimize=1,
+    optimize=0,
 )
 pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
-    name='28zenro',
+    exclude_binaries=True,
+    name='CFergoDbg',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,
+    console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
@@ -38,5 +34,14 @@ exe = EXE(
     entitlements_file=None,
     icon=['static/favicon_256.ico'],
     version='version_info.txt',
-    manifest='static/28zenro.manifest',
+    manifest='static/CFergo.manifest',
+)
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    name='CFergoDbg',
 )

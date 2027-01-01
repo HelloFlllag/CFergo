@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""命令行入口实现（被 ``mcp/server.py`` 与 ``python -m 28zenro_mcp`` 共用）。
+"""命令行入口实现（被 ``mcp/server.py`` 与 ``python -m cfergo_mcp`` 共用）。
 
 只读命令直接打印到 stdout；服务模式下 stdout 交给 MCP stdio 传输，
 本模块的进度日志一律走 stderr（``bootstrap.log``）。
@@ -41,8 +41,8 @@ def _safe_stdio() -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="28zenro-mcp",
-        description="28zenro MCP 服务器（基于项目 lib/ 的全部方法）",
+        prog="CFergo-mcp",
+        description="CFergo MCP 服务器（基于项目 lib/ 的全部方法）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=EPILOG,
     )
@@ -89,7 +89,7 @@ def cmd_list(as_json: bool) -> int:
         }
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
-    print(f"28zenro MCP v{__version__}：{len(GROUPS)} 个工具 / {total_ops()} 个 op")
+    print(f"CFergo MCP v{__version__}：{len(GROUPS)} 个工具 / {total_ops()} 个 op")
     for group in GROUPS:
         print(f"\n{group.name}  ({group.title}) — {len(group.ops)} ops")
         print(f"  {group.summary}")
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.version:
-        print(f"28zenro-mcp {__version__}")
+        print(f"CFergo-mcp {__version__}")
         return 0
     if args.list:
         return cmd_list(args.json)

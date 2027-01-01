@@ -33,10 +33,10 @@ jobs:
           python -m pip install -r requirements-dev.txt
 
       - name: Lint (ruff)
-        run: python -m ruff check app lib cli.py main.py mcp/28zenro_mcp tests mcp/tests
+        run: python -m ruff check app lib cli.py main.py mcp/cfergo_mcp tests mcp/tests
 
       - name: Byte-compile
-        run: python -m compileall -q app lib cli.py main.py mcp/28zenro_mcp
+        run: python -m compileall -q app lib cli.py main.py mcp/cfergo_mcp
 
       - name: Check version consistency
         run: python scripts/check_version.py

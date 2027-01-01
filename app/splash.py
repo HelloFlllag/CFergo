@@ -98,7 +98,7 @@ class SplashScreen(QWidget):
                 box.addWidget(icon)
 
         # 名称
-        name = QLabel("28zenro")
+        name = QLabel("CFergo")
         name.setAlignment(Qt.AlignmentFlag.AlignCenter)
         name.setStyleSheet(
             f"color: {self.theme.text};"

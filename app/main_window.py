@@ -106,7 +106,7 @@ class MainWindow(FluentWindow):
         #: hub -> 侧边栏手风琴父节点
         self._hub_parents: dict[str, NavigationTreeWidget] = {}
 
-        # 不设置窗口标题文字（标题栏不显示 28zenro 商标），
+        # 不设置窗口标题文字（标题栏不显示 CFergo 商标），
         # 仅保留窗口图标与左上角头像卡片。
         self.setWindowTitle("")
         theme_module.apply_window_background(self, theme)
@@ -248,7 +248,7 @@ class MainWindow(FluentWindow):
         avatar_pm = QPixmap(str(avatar_path)) if avatar_path is not None else None
         nav.addWidget(
             "authorHeader",
-            NavigationAvatarWidget("28zenro", avatar_pm),
+            NavigationAvatarWidget("CFergo", avatar_pm),
             onClick=lambda: self.switchTo(self.about_page),
         )
 

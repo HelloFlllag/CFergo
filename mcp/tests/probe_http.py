@@ -52,7 +52,7 @@ def probe(url: str) -> int:
         body, headers = _post(url, {
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
             "params": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {},
-                       "clientInfo": {"name": "28zenro-probe", "version": "1.0"}},
+                       "clientInfo": {"name": "CFergo-probe", "version": "1.0"}},
         })
     except urllib.error.URLError as exc:
         reason = getattr(exc, "reason", exc)
@@ -105,7 +105,7 @@ def probe(url: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="28zenro MCP HTTP 端点探针")
+    parser = argparse.ArgumentParser(description="CFergo MCP HTTP 端点探针")
     parser.add_argument("--url", default="", help="完整 MCP URL（优先于 --host/--port）")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     parser.add_argument("--port", type=int, default=8000, help="端口（默认 8000）")

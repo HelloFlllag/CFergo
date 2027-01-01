@@ -66,7 +66,7 @@ def test_evaluate_full_update():
         "notes": "修复若干问题",
         "assets": {
             "full": {
-                "url": "https://example.com/28zenro-1.0.2.zip",
+                "url": "https://example.com/CFergo-1.0.2.zip",
                 "sha256": "abc",
                 "size": 10,
             }
@@ -75,7 +75,7 @@ def test_evaluate_full_update():
     info = updater.evaluate(raw, "1.0.1")
     assert info.has_update is True
     assert info.needs_full is True
-    assert info.download_url.endswith("28zenro-1.0.2.zip")
+    assert info.download_url.endswith("CFergo-1.0.2.zip")
     assert info.notes == "修复若干问题"
 
 

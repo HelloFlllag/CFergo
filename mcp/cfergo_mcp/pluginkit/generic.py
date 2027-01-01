@@ -118,14 +118,14 @@ def _doctor(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
         if frozen:
             install_hint.append(
                 "精简版默认不带插件 —— 使用带插件的完整分支包（"
-                "28zenro_onedir_full.spec 构建版）；"
+                "CFergo_onedir_full.spec 构建版）；"
                 "或把源码 mcp/plugins 整个拷到上面这个路径即可恢复")
     if frozen and not py_ok:
         install_hint.append(
             "Python 型插件（sqlmap / OneForAll / FileSensor / "
             "flaskcookie）需要独立解释器：把 python-3.12 embeddable 解压"
             "到 <exe 目录>/runtime/python/（其 python.exe 必须存在），"
-            "或设置环境变量 28ZENRO_PYTHON 后重试 cn_plugin(op=\"check\")")
+            "或设置环境变量 CFERGO_PYTHON 后重试 cn_plugin(op=\"check\")")
     return {
         "mode": "frozen(打包)" if frozen else "dev(源码)",
         "python_runtime": {

@@ -1223,7 +1223,7 @@ def to_text(result: dict[str, Any]) -> str:
             add(f"  -> {record.get('status')} {record.get('reason')}  "
                 f"{record.get('length')} bytes  {record.get('elapsed_ms')} ms")
         add("")
-    add("# 生成于 28zenro HTTP 请求器")
+    add("# 生成于 CFergo HTTP 请求器")
     return "\n".join(lines)
 
 

@@ -1,4 +1,4 @@
-# 28zenro 运行依赖
+# CFergo 运行依赖
 #
 # 本项目密码学算法（SM2/SM3/SM4、Base 系列、ROT、RSA 攻击、哈希长度扩展等）
 # 为纯 Python 实现，零第三方依赖；下方仅覆盖 GUI、网络与可选能力所需的包。
@@ -9,7 +9,7 @@
 #   pip install -r requirements.txt
 #
 # 说明：
-#   - PySide6 / qfluentwidgets 为桌面 GUI 必需（打包为 28zenro.exe 也依赖）。
+#   - PySide6 / qfluentwidgets 为桌面 GUI 必需（打包为 CFergo.exe 也依赖）。
 #   - 若仅使用 CLI / MCP（mcp/server.py，根目录 mcp_server.py 为兼容薄壳）或纯 lib 函数，可跳过 GUI 组。
 #   - MCP 插件（mcp/plugins/ 下的 OneForAll、sqlmap、FileSensor 等第三方工具）
 #     各有独立依赖，见 mcp/plugins/*/ 内各自说明，不在此清单内。

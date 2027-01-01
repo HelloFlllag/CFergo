@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QSystemTrayIcon
 from app import task_status
 
 #: 应用名（通知标题用）
-APP_TITLE = "28zenro"
+APP_TITLE = "CFergo"
 #: 通知停留时长（毫秒）
 _DURATION_MS = 5000
 

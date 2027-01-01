@@ -300,7 +300,7 @@ def to_text(report: dict[str, Any]) -> str:
                 lines.append(f"  - {m.get('name')}")
         lines.append("")
 
-    lines.append("# 生成于 28zenro 攻击面测绘")
+    lines.append("# 生成于 CFergo 攻击面测绘")
     return "\n".join(lines)
 
 

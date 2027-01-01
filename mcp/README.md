@@ -1,4 +1,4 @@
-# 28zenro MCP Server
+# CFergo MCP Server
 
 基于本项目 `lib/` 的 **255 个方法** + `mcp/plugins/` 下的 **5 个第三方工具**，
 构建的 MCP (Model Context Protocol) 服务器。把密码学、编解码、Web 信息收集、
@@ -23,7 +23,7 @@ mcp/
 ├── plugins/                  # 第三方工具（原样存放）
 │   ├── sqlmap-master/  trufflehog/  OneForAll/
 │   └── FileSensor/  flask-session-cookie-manager-master/
-├── 28zenro_mcp/           # 真正的 Python 包
+├── cfergo_mcp/           # 真正的 Python 包
 │   ├── bootstrap.py          # 路径注入 / 只读配置 / 代理池 / stderr 日志
 │   ├── envelope.py           # 统一返回信封 / 序列化 / 脱敏 / 大纲保护
 │   ├── contract.py           # Param / Op / Group / 校验 / 分发 / 审计
@@ -45,7 +45,7 @@ mcp/
 
 > `mcp/` 目录**故意没有 `__init__.py`**。PyPI 上的 MCP SDK 包名就叫 `mcp`，
 > 如果这里也做成包，`import mcp.server.fastmcp` 会被本地目录遮蔽。真正的包是
-> `mcp/28zenro_mcp/`。
+> `mcp/cfergo_mcp/`。
 
 ## 快速开始
 
@@ -82,7 +82,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 ## 在 GUI 里查看 / 管理已注册工具
 
 状态管理页（侧边栏「MCP 服务」→「工具注册」标签页）直接读取
-``28zenro_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 288 op，
+``cfergo_mcp.ops`` 的注册表展示**全部工具组与 op 明细**（17 组 / 288 op，
 含插件）：
 
 - 左列勾选 = 注册、取消勾选 = 禁用该工具组；``cn_help`` 是宿主的发现 /
@@ -103,7 +103,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
 ```json
 {
   "mcpServers": {
-    "28zenro": {
+    "CFergo": {
       "command": "python",
       "args": ["D:/Code/pythonCode/CTFcrypto/mcp/server.py"],
       "env": { "PYTHONIOENCODING": "utf-8" }
@@ -127,7 +127,7 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
    ```
 
    启动成功会打印：
-   `[28zenro] 以 streamable-http 启动：http://127.0.0.1:8000/mcp`
+   `[CFergo] 以 streamable-http 启动：http://127.0.0.1:8000/mcp`
 
 2. 在宿主里填 MCP URL：`http://127.0.0.1:8000/mcp`
    （传输类型 streamable-http；回环地址可直接用 http）
@@ -246,13 +246,13 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 
 插件实现细节：
 
-- 发现逻辑在 [runtime.py](28zenro_mcp/pluginkit/runtime.py)：内置 5 个 spec +
+- 发现逻辑在 [runtime.py](cfergo_mcp/pluginkit/runtime.py)：内置 5 个 spec +
   自动扫描 `plugins/*/plugin.json` 清单，新增工具可零代码接入；
-- 每个插件一个适配器：[sqlmap.py](28zenro_mcp/pluginkit/sqlmap.py)、
-  [trufflehog.py](28zenro_mcp/pluginkit/trufflehog.py)、
-  [oneforall.py](28zenro_mcp/pluginkit/oneforall.py)、
-  [flaskcookie.py](28zenro_mcp/pluginkit/flaskcookie.py)、
-  [filesensor.py](28zenro_mcp/pluginkit/filesensor.py)；
+- 每个插件一个适配器：[sqlmap.py](cfergo_mcp/pluginkit/sqlmap.py)、
+  [trufflehog.py](cfergo_mcp/pluginkit/trufflehog.py)、
+  [oneforall.py](cfergo_mcp/pluginkit/oneforall.py)、
+  [flaskcookie.py](cfergo_mcp/pluginkit/flaskcookie.py)、
+  [filesensor.py](cfergo_mcp/pluginkit/filesensor.py)；
 - `cn_flaskcookie` 会先调插件 CLI；若返回 `[Encoding error]` / `[Decoding error]`
   （Flask 3.x 不兼容），自动回退到 `itsdangerous` 原生实现，返回里 `source=native`；
 - `cn_trufflehog` 必须带 `--no-update`（否则自更新失败会直接退出），
@@ -291,14 +291,14 @@ cn_<group>(op: str, params: dict | None = None) -> dict
 
 ## 与 GUI / CLI 的关系
 
-- 配置：只读 `%APPDATA%/28zenro/config.json`（与 GUI、CLI 共享），**从不写回**；
+- 配置：只读 `%APPDATA%/CFergo/config.json`（与 GUI、CLI 共享），**从不写回**；
 - 代理池：启动时把 `proxy_pool` 节装载进 `lib.proxy_pool` 全局单例；
 - 行为：与 `python cli.py <tool> --json` 完全一致（同一个 `lib.*` 函数）；
 - 日志：全部写 stderr；stdio 模式下 stdout 只承载协议帧。
 
 ## 开发：新增一个 op
 
-1. 在 `28zenro_mcp/ops/<组>.py` 里加一行声明（默认同名转发，无需写 handler）：
+1. 在 `cfergo_mcp/ops/<组>.py` 里加一行声明（默认同名转发，无需写 handler）：
 
    ```python
    make_op(base_codec.base64_encrypt, "Base64 编码：文本 -> Base64 字符串。",
@@ -351,7 +351,7 @@ python mcp/tests/probe_http.py --url http://127.0.0.1:8000/mcp
 
 ```
 → 探测 http://127.0.0.1:8000/mcp
-[ok] initialize：serverName=28zenro version=… protocol=2025-06-18 session=…
+[ok] initialize：serverName=CFergo version=… protocol=2025-06-18 session=…
 [ok] tools/list：10 个工具 → cn_help, cn_codec, …
 [ok] tools/call：cn_help/version → 10 个工具 / 255 个 op，python 3.12.6
 ```
@@ -361,7 +361,7 @@ python mcp/tests/probe_http.py --url http://127.0.0.1:8000/mcp
 
 **为什么 `import mcp` 还是 SDK？**
 `mcp/` 目录没有 `__init__.py`，Python 会把已安装的 `mcp` 包当作正式包优先解析，
-本地目录只是普通目录。实现都在 `28zenro_mcp/`。
+本地目录只是普通目录。实现都在 `cfergo_mcp/`。
 
 **Windows 控制台输出乱码 / 报 UnicodeEncodeError？**
 CLI 模式已自动把 stdout/stderr 切到 UTF-8；stdio 模式下 MCP SDK 自己也用 UTF-8

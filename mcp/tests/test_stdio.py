@@ -133,7 +133,7 @@ class TestStdioServer(unittest.TestCase):
         init = cls.client.request(1, "initialize", {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "28zenro-selftest", "version": "1.0"},
+            "clientInfo": {"name": "CFergo-selftest", "version": "1.0"},
         })
         cls.init_result = init.get("result") or {}
         cls.client.notify("notifications/initialized")
@@ -144,7 +144,7 @@ class TestStdioServer(unittest.TestCase):
 
     def test_initialize(self) -> None:
         server_info = self.init_result.get("serverInfo") or {}
-        self.assertEqual(server_info.get("name"), "28zenro")
+        self.assertEqual(server_info.get("name"), "CFergo")
         self.assertIn("protocolVersion", self.init_result)
         self.assertIn("tools", (self.init_result.get("capabilities") or {}))
 
@@ -197,8 +197,8 @@ class TestStdioServer(unittest.TestCase):
         response = self.client.request(6, "resources/list")
         resources = (response.get("result") or {}).get("resources") or []
         uris = {resource["uri"] for resource in resources}
-        self.assertIn("zenro://contract", uris)
-        self.assertIn("zenro://guide", uris)
+        self.assertIn("cfergo://contract", uris)
+        self.assertIn("cfergo://guide", uris)
 
     def test_progress_token_and_cancellation(self) -> None:
         """带 progressToken 的调用要正常完成；取消通知不能打断后续调用。"""

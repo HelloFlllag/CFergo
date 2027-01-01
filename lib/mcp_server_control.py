@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """MCP HTTP 服务的进程管理与状态检测（纯逻辑，不依赖 UI）。
 
-28zenro 的 MCP 服务器 ``mcp/server.py`` 支持 stdio 与 streamable-http 两种
+CFergo 的 MCP 服务器 ``mcp/server.py`` 支持 stdio 与 streamable-http 两种
 传输。stdio 模式由宿主（Claude Desktop / Cursor 等）以子进程方式拉起，GUI
 无法也不应接管；本模块管理的是 **HTTP 长驻服务进程**：
 
 - 用 ``subprocess.Popen`` 拉起 MCP 服务子进程（dev 为
   ``python mcp/server.py --http ...``；打包后为同目录的
-  ``28zenroMcp.exe --http ...``）；
+  ``CFergoMcp.exe --http ...``）；
 - 提供优雅停止（先 terminate，超时再 kill）；
 - 通过探测 ``host:port`` 是否监听判断「运行中」状态（与是否由本 GUI 启动无关，
   因此也能识别外部手动启动的服务）。
@@ -52,14 +52,14 @@ def server_script() -> Path:
 
 
 #: 打包后随主程序一起分发的 MCP 服务子进程名
-MCP_WORKER_EXE = "28zenroMcp.exe"
+MCP_WORKER_EXE = "CFergoMcp.exe"
 
 
 def _launch_head() -> list[str]:
     """拼出 MCP 服务启动命令的前半段（后半段为 ``--http --host --port``）。
 
     - dev：``python mcp/server.py``；
-    - 冻结：``28zenroMcp.exe``（同目录专用子程序）。冻结态不能再用
+    - 冻结：``CFergoMcp.exe``（同目录专用子程序）。冻结态不能再用
       ``sys.executable + server.py`` —— exe 会把所有参数当 GUI 启动，
       导致再开一个实例抢 QtWebEngine 缓存、MCP 服务永远起不来。
     """
@@ -131,7 +131,7 @@ ALWAYS_ON_GROUPS: tuple[str, ...] = ("cn_help",)
 def registry_summary() -> dict:
     """读取 MCP 工具注册表摘要（供 UI 展示）。
 
-    直接导入 ``mcp/28zenro_mcp/ops`` 的 :data:`GROUPS`（合同层不依赖
+    直接导入 ``mcp/cfergo_mcp/ops`` 的 :data:`GROUPS`（合同层不依赖
     MCP SDK，与 GUI 依赖无冲突），返回::
 
         {"groups": [{"name", "title", "summary", "op_count",
@@ -146,10 +146,10 @@ def registry_summary() -> dict:
     for path in (str(root), str(mcp_dir)):
         if path not in sys.path:
             sys.path.insert(0, path)
-    # 模块名以数字开头（``28zenro_mcp``），不能用 ``from X import`` 语法（
+    # 模块名以数字开头（``cfergo_mcp``），不能用 ``from X import`` 语法（
     # Python 会把它当十进制字面量报 SyntaxError），改用 importlib 动态导入。
     import importlib
-    _ops = importlib.import_module("28zenro_mcp.ops")
+    _ops = importlib.import_module("cfergo_mcp.ops")
     GROUPS = _ops.GROUPS
     IMPORT_ERRORS = _ops.IMPORT_ERRORS
 
@@ -257,7 +257,7 @@ class McpServerProcess:
             worker = Path(sys.executable).resolve().parent / MCP_WORKER_EXE
             if on_output:
                 on_output(f"[错误] 打包版缺少 MCP 服务程序：{worker}\n"
-                          "[错误] 请使用最新版发布包（含 28zenroMcp.exe）。")
+                          "[错误] 请使用最新版发布包（含 CFergoMcp.exe）。")
             return False
         cmd = head + ["--http", "--host", str(host), "--port", str(port)]
 
@@ -396,7 +396,7 @@ def auth_token_pool() -> list[str]:
         if str(mcp_dir) not in sys.path:
             sys.path.insert(0, str(mcp_dir))
         import importlib
-        auth = importlib.import_module("28zenro_mcp.auth")
+        auth = importlib.import_module("cfergo_mcp.auth")
         return auth.read_token_pool()
     except Exception:  # noqa: BLE001
         return []
