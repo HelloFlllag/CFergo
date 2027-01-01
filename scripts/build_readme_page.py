@@ -81,12 +81,12 @@ PAGE = """<!doctype html>
 <link rel="icon" href="../assets/favicon.ico" sizes="any">
 <script src="../assets/theme.js"></script>
 <link rel="stylesheet" href="../styles.css?v=20270101b">
-<link rel="stylesheet" href="readme.css?v=20270101b">
+<link rel="stylesheet" href="readme.css?v=20270101c">
 </head>
 <body class="docs-body">
 <a class="skip-link" href="#main">跳到主要内容</a>
 {header}
-<div class="docs container">
+<div class="docs">
   <aside class="docs-side" aria-label="文档目录">
     <p class="docs-side-title">文档目录</p>
     {toc}
@@ -97,7 +97,7 @@ PAGE = """<!doctype html>
     </article>
   </main>
 </div>
-<section class="comments container" id="comments" aria-labelledby="comments-title">
+<section class="comments docs-comments" id="comments" aria-labelledby="comments-title">
   <header class="comments-head">
     <h2 id="comments-title">评论</h2>
     <p class="comments-sub">欢迎交流想法、反馈问题或分享使用体验。</p>
@@ -108,16 +108,23 @@ PAGE = """<!doctype html>
 <script src="../app.js?v=20270101b"></script>
 <script src="../assets/twikoo.min.js"></script>
 <script src="../assets/comments.js"></script>
-<script src="readme.js?v=20270101b"></script>
+<script src="readme.js?v=20270101c"></script>
 </body>
 </html>
 """
 
 CSS = """:root {
-  --docs-side-w: 270px;
+  --docs-side-w: clamp(220px, 17vw, 300px);
 }
 
 .docs-body { background: var(--bg-grouped); }
+
+.docs-comments {
+  width: 100%;
+  margin: 8px 0 56px;
+  padding: 0 clamp(16px, 2.5vw, 40px);
+  box-sizing: border-box;
+}
 
 .nav a.active {
   color: var(--accent-text);
@@ -130,7 +137,9 @@ CSS = """:root {
   grid-template-columns: var(--docs-side-w) minmax(0, 1fr);
   gap: clamp(20px, 3vw, 40px);
   align-items: start;
-  padding: clamp(24px, 3vw, 40px) 0 clamp(48px, 6vw, 80px);
+  width: 100%;
+  padding: clamp(24px, 3vw, 40px) clamp(16px, 2.5vw, 40px) clamp(48px, 6vw, 80px);
+  box-sizing: border-box;
 }
 
 /* ---------- 左侧目录 ---------- */
