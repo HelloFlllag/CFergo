@@ -28,7 +28,7 @@ from lib.runtime_paths import resource
 
 
 #: 打赏标语
-SLOGAN = "如果觉得还不错，打赏一下吧，愿上帝保佑你，阿门"
+SLOGAN = "如果觉得还不错，打赏一下吧，愿上帝保佑你，阿门(´▽`ʃ♡ƪ)"
 #: 微信收款码路径
 WECHAT_QR = resource("static", "qcor", "wechar.JPG")
 #: 支付宝收款码路径

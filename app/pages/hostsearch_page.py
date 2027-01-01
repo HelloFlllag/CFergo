@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import TableWidget
 
+from app.widgets import table_export
 from app.widgets.fuzz_worker import FuzzWorker
 from lib import hostsearch
 
@@ -106,6 +107,11 @@ class HostsearchPage(QWidget):
         copy_btn.setObjectName("ghbtn")
         copy_btn.clicked.connect(self._copy)
         buttons.addWidget(copy_btn)
+        export_btn = QPushButton("导出结果…")
+        export_btn.setObjectName("ghbtn")
+        export_btn.setToolTip("导出全部结果为 CSV / TXT 文件")
+        export_btn.clicked.connect(self._export_results)
+        buttons.addWidget(export_btn)
         buttons.addStretch(1)
         layout.addLayout(buttons)
 
@@ -196,6 +202,22 @@ class HostsearchPage(QWidget):
         self._set_status(True, f"已复制 {rows} 条结果到剪贴板。")
 
     # ------------------------------------------------------------------ 输出
+
+    # ------------------------------------------------------------------ 结果交付
+    def _copy_results(self, selected_only: bool) -> None:
+        n = table_export.copy_table(self.table, selected_only=selected_only)
+        if n == 0:
+            what = "选中的" if selected_only else ""
+            self._set_status(False, f"没有可复制的{what}结果。")
+            return
+        self._set_status(True, f"已复制 {n} 条结果到剪贴板。")
+
+    def _export_results(self) -> None:
+        ok, msg = table_export.export_table(
+            self.table, self, "hostsearch_results", store=self.store)
+        if msg:
+            self._set_status(ok, msg)
+
     def _set_status(self, ok: bool, text: str) -> None:
         self.status_label.setText(text)
         self.status_label.setObjectName("status-ok" if ok else "status-err")

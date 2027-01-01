@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
-"""关于页：作者 / 项目介绍 / 公众号引导 / 开源协议与仓库 / 功能一览 / 免责声明。
+"""关于页：项目介绍 / 开源协议 / 功能一览 / 免责声明。
 
-顶部为居中的「头像 + 28zenro」作者横幅；图片素材取自项目 ``lib/img`` 目录
-（PyInstaller 冻结环境回退到 ``sys.打包数据根``，spec 已把 ``lib/img`` 打入
-datas）。素材缺失时自动降级为纯文字，不影响页面可用性。
+素材缺失时自动降级为纯文字，不影响页面可用性。
 """
 
 from __future__ import annotations
@@ -24,11 +22,9 @@ from PySide6.QtWidgets import (
 )
 
 #: 开源仓库地址（关于页展示与复制用）
-REPO_URL = "https://github.com/REDACTED/28zenro"
+REPO_URL = ""
 #: 开源协议展示名（LICENSE 文件即 Apache-2.0 全文）
 LICENSE_NAME = "Apache License 2.0"
-#: 公众号搜索关键词（微信搜一搜）
-WX_KEYWORD = "28zenro"
 #: 整合使用的开源项目（名称 -> (项目地址, 用途说明)）
 CREDIT_PROJECTS: dict[str, tuple[str, str]] = {
     "GitHack": (
@@ -52,10 +48,6 @@ CREDIT_PROJECTS: dict[str, tuple[str, str]] = {
         "（lib/jsfinder.py 移植，深度模式并发化）",
     ),
 }
-#: 作者联系方式（QQ 邮箱）
-CONTACT_QQ_EMAIL = ""
-#: 作者联系方式（谷歌邮箱）
-CONTACT_GMAIL_EMAIL = ""
 
 
 def _asset_dir() -> Path:
@@ -66,11 +58,6 @@ def _asset_dir() -> Path:
 
 
 _ASSET_DIR = _asset_dir()
-#: 作者头像（侧边栏 header 顶部占位卡片用）
-AVATAR_PATH = _ASSET_DIR / "author_avatar.JPG"
-#: 微信搜一搜宣传横幅：白色版适配亮色主题，标准色版适配暗色主题
-QR_BANNER_LIGHT = _ASSET_DIR / "扫码_搜索联合传播样式-白色版.png"
-QR_BANNER_DARK = _ASSET_DIR / "扫码_搜索联合传播样式-标准色版.png"
 
 
 def circular_pixmap(source: Path | str, size: int) -> QPixmap | None:
@@ -129,7 +116,6 @@ class AboutPage(QWidget):
         scroll.setWidget(container)
 
         layout.addWidget(self._build_intro())
-        layout.addWidget(self._build_wechat())
         layout.addWidget(self._build_donate())
         layout.addWidget(self._build_license())
         layout.addWidget(self._build_credits())
@@ -165,10 +151,6 @@ class AboutPage(QWidget):
         btn.clicked.connect(on_click)
         return btn
 
-    # ----------------------------------------------------------- 作者横幅
-    # （已移除：原顶部「头像 + 28zenro + 简介 + 版本/协议」横幅与版权声明重叠，
-    #   现已删除，直接以「关于项目」卡片开头。）
-
     # --------------------------------------------------------------- 关于
     def _build_intro(self) -> QWidget:
         card = self._card()
@@ -186,58 +168,21 @@ class AboutPage(QWidget):
         ))
         layout.addWidget(self._caption(
             "项目持续迭代中，功能建议与问题反馈欢迎通过开源仓库的 "
-            "Issue 提出，或关注公众号获取更新通知与使用教程。"
+            "Issue 提出，获取更新通知与使用教程。"
         ))
         layout.addWidget(self._caption(
             "遇到 Bug 或有新想法？欢迎到仓库提交 Issue —— "
             "报告问题时请附上复现步骤、版本号与系统环境，"
             "提出功能建议时请说明使用场景，你的反馈会帮助工具做得更好。"
         ))
-        issue_url = REPO_URL.rstrip("/") + "/issues"
-        issue = QLabel(f'<a href="{issue_url}">提交 Issue →</a>')
-        issue.setObjectName("caption")
-        issue.setOpenExternalLinks(True)
-        issue.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextBrowserInteraction)
-        layout.addWidget(issue)
-        return card
-
-    # ----------------------------------------------------------- 公众号
-    def _build_wechat(self) -> QWidget:
-        card = self._card()
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(8)
-
-        layout.addWidget(self._heading("关注公众号"))
-
-        banner_path = (QR_BANNER_DARK if self.theme.mode == "dark"
-                       else QR_BANNER_LIGHT)
-        banner = QPixmap(str(banner_path))
-        if not banner.isNull():
-            label = QLabel()
-            label.setPixmap(banner.scaled(
-                440, 146, Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation))
-            label.setFixedWidth(440)
-            layout.addWidget(label)
-        else:
-            layout.addWidget(self._caption(
-                "（宣传图缺失）微信搜一搜「28zenro」即可找到公众号。"))
-
-        layout.addWidget(self._caption(
-            f"微信搜索「{WX_KEYWORD}」或扫描上方二维码，关注公众号获取"
-            "更新通知、CTF 题解与工具使用教程。"))
-
-        buttons = QHBoxLayout()
-        buttons.setSpacing(8)
-        buttons.addWidget(self._btn(
-            "复制公众号名称", lambda: _copy(WX_KEYWORD)))
-        buttons.addWidget(self._btn(
-            "打开宣传图", lambda: QDesktopServices.openUrl(
-                QUrl.fromLocalFile(str(banner_path)))))
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
+        if REPO_URL:
+            issue_url = REPO_URL.rstrip("/") + "/issues"
+            issue = QLabel(f'<a href="{issue_url}">提交 Issue →</a>')
+            issue.setObjectName("caption")
+            issue.setOpenExternalLinks(True)
+            issue.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextBrowserInteraction)
+            layout.addWidget(issue)
         return card
 
     # ------------------------------------------------------------- 打赏
@@ -300,29 +245,30 @@ class AboutPage(QWidget):
             "专利授权与免责声明条款详见项目根目录 LICENSE 文件。"
         ))
         layout.addWidget(self._caption(
-            "版权归属作者「28zenro」。作者标识（28zenro）与作者头像"
-            "（lib/img/author_avatar.JPG）以 CC BY 4.0 许可发布，"
-            "任何二次创作 / 衍生作品的开发者都必须保留并显著展示「28zenro」标识，"
-            "并一并携带该头像标识，详情见项目根目录 NOTICE 文件。"
+            "版权归属项目作者。二次创作 / 衍生作品须保留原项目版权与许可证声明，"
+            "详情见项目根目录 LICENSE 文件。"
         ))
 
         layout.addWidget(self._heading("开源仓库"))
-        repo = QLabel(REPO_URL)
-        repo.setObjectName("caption")
-        repo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(repo)
+        if REPO_URL:
+            repo = QLabel(REPO_URL)
+            repo.setObjectName("caption")
+            repo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            layout.addWidget(repo)
 
-        buttons = QHBoxLayout()
-        buttons.setSpacing(8)
-        buttons.addWidget(self._btn(
-            "复制仓库地址", lambda: _copy(REPO_URL)))
-        buttons.addWidget(self._btn(
-            "打开仓库页面", lambda: QDesktopServices.openUrl(QUrl(REPO_URL))))
-        buttons.addStretch(1)
-        layout.addLayout(buttons)
+            buttons = QHBoxLayout()
+            buttons.setSpacing(8)
+            buttons.addWidget(self._btn(
+                "复制仓库地址", lambda: _copy(REPO_URL)))
+            buttons.addWidget(self._btn(
+                "打开仓库页面", lambda: QDesktopServices.openUrl(QUrl(REPO_URL))))
+            buttons.addStretch(1)
+            layout.addLayout(buttons)
 
-        layout.addWidget(self._caption(
-            "欢迎 Star 支持、提交 Issue 参与反馈，或 PR 一起完善工具箱。"))
+            layout.addWidget(self._caption(
+                "欢迎 Star 支持、提交 Issue 参与反馈，或 PR 一起完善工具箱。"))
+        else:
+            layout.addWidget(self._caption("开源仓库地址未配置。"))
         return card
 
     # ------------------------------------------------------- 开源项目致谢
@@ -359,17 +305,14 @@ class AboutPage(QWidget):
         layout.setSpacing(6)
 
         layout.addWidget(self._heading("联系方式"))
-        layout.addWidget(self._caption(
-            "任何问题与建议，欢迎通过以下邮箱联系作者："
-        ))
-        qq = QLabel(f"QQ 邮箱：{CONTACT_QQ_EMAIL}")
-        qq.setObjectName("caption")
-        qq.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(qq)
-        gmail = QLabel(f"谷歌邮箱：{CONTACT_GMAIL_EMAIL}")
-        gmail.setObjectName("caption")
-        gmail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(gmail)
+        if REPO_URL:
+            layout.addWidget(self._caption(
+                f"任何问题与建议，欢迎通过开源仓库提交 Issue 联系作者：{REPO_URL}/issues"
+            ))
+        else:
+            layout.addWidget(self._caption(
+                "任何问题与建议，欢迎通过项目反馈渠道联系作者。"
+            ))
         return card
 
     # ------------------------------------------------------------- 免责

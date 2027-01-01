@@ -17,11 +17,14 @@ from qfluentwidgets import (
 from app import registry
 from app import runtime_log
 from app import theme as theme_module
-from app.pages.about_page import AVATAR_PATH, AboutPage
+from app import notify as notify_module
+from app.pages.about_page import AboutPage
+from app.pages.brand_page import BrandPage
 from app.pages.home import HomePage
 from app.pages.runtime_log_page import RuntimeLogPage
 from app.pages.settings_page import SettingsPage
 from app.widgets.donate_dialog import DonateDialog
+from app.widgets.task_status_bar import TaskStatusBar
 from app.widgets.tool_page import ToolPanel
 
 
@@ -115,6 +118,11 @@ class MainWindow(FluentWindow):
         self.settings_page.theme_changed.connect(self._on_theme_changed)
         self.home_page.open_tool.connect(self._open_tool)
 
+        self._build_status_bar()
+
+        # 统一任务完成系统通知（订阅全局任务中枢，任务结束自动弹窗）
+        self.notifier = notify_module.install(store)
+
         runtime_log.install_logging_bridge()
         runtime_log.info("程序启动完成")
 
@@ -166,6 +174,20 @@ class MainWindow(FluentWindow):
             self.setFixedSize(want_w, want_h)
 
     # ------------------------------------------------------------- 页面装配
+    def _build_status_bar(self) -> None:
+        """在内容区右下角挂警示便签卡片堆（悬浮，不占布局）。
+
+        卡片堆作为 ``stackedWidget`` 的浮层子控件，锚定右下角；
+        ``stackedWidget`` 切换页面时浮层保持在最上方。
+        """
+        self.status_bar = TaskStatusBar(self.theme, self.stackedWidget)
+        self.status_bar.raise_()
+
+        # 待办悬浮球（圆形计数按钮，0 个自动隐藏）
+        from app.widgets.todo_ball import TodoBall
+        self.todo_ball = TodoBall(self.theme, self.store, self.stackedWidget)
+        self.todo_ball.raise_()
+
     def _register(self, tool_id: str, widget) -> None:
         """登记一个工具控件并给唯一 objectName（供侧边栏 routeKey 使用）。"""
         widget.setObjectName(f"tool_{tool_id}")
@@ -179,6 +201,8 @@ class MainWindow(FluentWindow):
 
         self.about_page = AboutPage(self.theme, s)
         self.about_page.setObjectName("aboutPage")
+        self.brand_page = BrandPage(self.theme, s)
+        self.brand_page.setObjectName("brandPage")
         self.settings_page = SettingsPage(self.theme, s)
         self.settings_page.setObjectName("settingsPage")
         self.runtime_log_page = RuntimeLogPage(self.theme, s)
@@ -216,7 +240,7 @@ class MainWindow(FluentWindow):
         # 侧边栏顶部 header：头像 + 昵称占位卡片，撑出与首个列表项的视觉间距
         nav.addWidget(
             "authorHeader",
-            NavigationAvatarWidget("28zenro", str(AVATAR_PATH)),
+            NavigationAvatarWidget("28zenro"),
             onClick=lambda: self.switchTo(self.about_page),
         )
 
@@ -230,6 +254,12 @@ class MainWindow(FluentWindow):
         if quick_widget is not None:
             self.addSubInterface(
                 quick_widget, FluentIcon.LINK, "快捷访问", position=scroll)
+
+        # 待办事项：独立侧边栏入口（增删 / 分组 / 时间 / 完成 / Markdown）
+        todo_widget = self._tool_widgets.get("todo")
+        if todo_widget is not None:
+            self.addSubInterface(
+                todo_widget, FluentIcon.CHECKBOX, "待办", position=scroll)
 
         # 工具大类：手风琴父节点（不可选中，点击只展开 / 收起子列表）
         hub_icons = {
@@ -259,6 +289,12 @@ class MainWindow(FluentWindow):
                     widget, icon, tool.name,
                     position=scroll, parent=f"hub-{hub}",
                 )
+
+        # 捐赠 / 捐助者页（固定在最底部，关于页上方）
+        self.addSubInterface(
+            self.brand_page, FluentIcon.HEART, "捐赠",
+            position=NavigationItemPosition.BOTTOM,
+        )
 
         # 运行日志 / 关于 / 设置固定在最底部（设置在最末）
         self.addSubInterface(
@@ -320,12 +356,15 @@ class MainWindow(FluentWindow):
         self.theme = palette
         theme_module.apply_window_background(self, palette)
 
-        for widget in (self.home_page, self.about_page, self.settings_page,
-                       self.runtime_log_page, *self._tool_widgets.values()):
+        for widget in (self.home_page, self.about_page, self.brand_page,
+                       self.settings_page, self.runtime_log_page,
+                       *self._tool_widgets.values()):
             if hasattr(widget, "set_theme"):
                 widget.set_theme(palette)
             elif hasattr(widget, "theme"):
                 widget.theme = palette
+        self.status_bar.set_theme(palette)
+        self.todo_ball.set_theme(palette)
         runtime_log.info(f"主题切换为 {mode}")
 
     def _open_tool(self, tool_id: str) -> None:
@@ -348,4 +387,6 @@ class MainWindow(FluentWindow):
             if callable(shutdown):
                 shutdown()
         self.settings_page.shutdown()
+        if self.notifier is not None:
+            self.notifier.shutdown()
         super().closeEvent(event)

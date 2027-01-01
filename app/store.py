@@ -133,7 +133,7 @@ DEFAULTS: dict = {
         "out_dir": "output/mysql",
     },
     # 多地 Ping：服务地址 / 用户 ID / 通讯密钥 / dy 参数 / 自定义 Header
-    # （默认接口盒子 apihz.cn 免费 API，公共示例 ID / KEY 共享频次）
+    # （接口盒子 apihz.cn 免费 API；请自行到服务商注册后填写 ID / KEY）
     "ping_probe": {
         "base_url": "https://cn.apihz.cn/api/wangzhan/pingplus.php",
         "api_id": "",
@@ -226,6 +226,21 @@ DEFAULTS: dict = {
         "timeout": 6,
         "interval": 30,            # 相邻请求最小间隔（秒），防 WAF
         "headers": "",             # 页内编辑框的完整请求头文本
+    },
+    # 捐赠 / 捐助者名单：cloud_url 为云端 donate.json 地址（空 = 仅本地）
+    "donate": {
+        "cloud_url": "",
+    },
+    # 统一任务完成通知：task_done = 工具后台任务结束时弹系统通知（默认开）
+    "notifications": {
+        "task_done": True,
+    },
+    # 待办事项（侧边栏「待办」页 + 悬浮球）。
+    # todos：待办列表，每项 {id, title, content(markdown), group, time, done}。
+    # groups：分组名列表（去重，用户自定义）。
+    "todo": {
+        "todos": [],
+        "groups": [],
     },
 }
 

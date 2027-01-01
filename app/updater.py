@@ -27,9 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 #: 版本清单默认地址（GitHub 仓库根目录，主分支）
-DEFAULT_MANIFEST_URL = (
-    "https://raw.githubusercontent.com/REDACTED/28zenro/main/version.json"
-)
+DEFAULT_MANIFEST_URL = ""
 #: 请求超时（秒）
 _TIMEOUT = 8
 

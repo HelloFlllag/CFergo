@@ -9,6 +9,7 @@ import pytest
 from lib import base_codec as bc
 from lib import char_codec as cc
 from lib import hash_codec as hc
+from lib import morse_codec as mc
 from lib import number_base_codec as nb
 from lib import rot_codec as rc
 from lib import string_codec as sc
@@ -85,6 +86,47 @@ class TestChar:
         text = "abcdefghijklmnopqrstuvwxyz"
         # 猪圈密码解密输出为大写字母（与实现约定一致）
         assert cc.pigpen_decrypt(cc.pigpen_encrypt(text)) == text.upper()
+
+
+# ---------------------------------------------------------------------------
+# 摩斯电码
+# ---------------------------------------------------------------------------
+class TestMorse:
+    def test_known(self):
+        assert mc.morse_encrypt("SOS") == "... --- ..."
+        assert mc.morse_encrypt("HELLO WORLD") == (
+            ".... . .-.. .-.. --- / .-- --- .-. .-.. -.."
+        )
+        assert mc.morse_decrypt(
+            ".... . .-.. .-.. --- / .-- --- .-. .-.. -.."
+        ) == "HELLO WORLD"
+
+    def test_roundtrip(self):
+        text = "CTF 2026!"
+        assert mc.morse_decrypt(mc.morse_encrypt(text)) == text
+
+    def test_custom_separators(self):
+        text = "AB CD"
+        encoded = mc.morse_encrypt(text, word_sep="|", letter_sep=",")
+        assert encoded == ".-,-...,|,-.-.,-.."
+        assert mc.morse_decrypt(
+            encoded, word_sep="|", letter_sep=","
+        ) == text
+
+    def test_decode_tolerance(self):
+        # 兼容 | 单词分隔符、连续空白与 Unicode 视觉等价符号
+        assert mc.morse_decrypt(".... . .-.. .-.. --- | .-- --- .-. .-.. -..") == (
+            "HELLO WORLD"
+        )
+        assert mc.morse_decrypt("···  −−−  ···") == "SOS"
+
+    def test_invalid_char(self):
+        with pytest.raises(mc.CodecError):
+            mc.morse_encrypt("中文")
+
+    def test_invalid_code(self):
+        with pytest.raises(mc.CodecError):
+            mc.morse_decrypt("... ..--..--")
 
 
 # ---------------------------------------------------------------------------

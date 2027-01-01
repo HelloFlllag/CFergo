@@ -505,6 +505,25 @@ def build_qss(p: GitHubPalette) -> str:
     QLabel#status-warn {{ color: {p.warning}; }}
     QLabel#status-info {{ color: {p.text_muted}; }}
 
+    /* ---------- 右下角警示便签卡片堆 ---------- */
+    QWidget#taskStatusBar {{
+        background: transparent;
+    }}
+    QFrame#taskCard {{
+        background-color: {p.surface};
+        border: 1px solid {p.border};
+        border-radius: 6px;
+    }}
+    QFrame#taskCard QProgressBar {{
+        background-color: {p.border};
+        border: none;
+        border-radius: 2px;
+    }}
+    QFrame#taskCard QProgressBar::chunk {{
+        background-color: {p.accent};
+        border-radius: 2px;
+    }}
+
     /* ---------- 工具选择 chips（胶囊，覆盖基座圆角） ---------- */
     QPushButton#chip {{
         background-color: {p.bg};

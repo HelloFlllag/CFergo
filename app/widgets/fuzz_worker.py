@@ -64,14 +64,18 @@ class FuzzWorker(QThread):
         # 运行日志中枢记录任务启停（跨线程 emit 自动排队到主线程）。
         # 类名去下划线前缀 / Worker 后缀作为工具名，如 _WebFuzzWorker → WebFuzz
         from app import runtime_log
+        from app import task_status
         name = self.__class__.__name__.lstrip("_").replace("Worker", "") or "Fuzz"
         runtime_log.info(f"「{name}」任务开始")
+        task_id = task_status.hub().start(name)
         try:
             result = self.task()
         except Exception as exc:  # noqa: BLE001  后台线程兜底：任何异常不崩线程
             prefix = f"{self.error_prefix}：" if self.error_prefix else ""
             runtime_log.error(f"「{name}」任务失败：{exc}")
+            task_status.hub().fail(task_id, name, f"{prefix}{exc}")
             self.done_err.emit(f"{prefix}{exc}")
             return
         runtime_log.info(f"「{name}」任务完成")
+        task_status.hub().done(task_id, name)
         self.done_ok.emit(result)

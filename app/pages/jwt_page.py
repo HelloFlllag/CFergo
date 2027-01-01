@@ -21,6 +21,7 @@ from functools import partial
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -267,6 +268,11 @@ class JwtPage(QWidget):
         self.parse_key.setPlaceholderText(
             "HS*：HMAC 字符串密钥；RS* / ES*：PEM 公钥（或私钥）；none：留空")
         left_layout.addWidget(self.parse_key)
+        self.parse_allow_none = QCheckBox("允许 none 算法（仅 CTF / 教学场景）")
+        self.parse_allow_none.setToolTip(
+            "alg=none 的令牌没有签名。默认不视为校验通过；勾选后才按"
+            "「未签名即合法」的 CTF 语义校验。")
+        left_layout.addWidget(self.parse_allow_none)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
@@ -839,7 +845,9 @@ class JwtPage(QWidget):
             _set_status(self.parse_status, False, "请先粘贴要校验的 JWT 令牌。")
             return
         try:
-            ok = jwt_codec.verify(token, self.parse_key.toPlainText().strip())
+            ok = jwt_codec.verify(
+                token, self.parse_key.toPlainText().strip(),
+                allow_none=self.parse_allow_none.isChecked())
         except jwt_codec.JwtError as exc:
             _set_status(self.parse_status, False, f"校验失败：{exc}")
             return

@@ -3,10 +3,13 @@
 
 本模块只做纯逻辑，不依赖 Qt，供「快捷访问」页在后台线程里调用：
 
-1. 抓取目标页面 HTML，解析 ``<link rel="icon">`` / ``apple-touch-icon``；
-2. 回退到站点根目录 ``/favicon.ico``、``/apple-touch-icon.png``；
-3. 再回退到 Google / DuckDuckGo 等公共 favicon 服务；
-4. 校验响应确实是图片（按魔数或 Content-Type），落盘到本地图标缓存目录。
+1. 按「根路径图标」尝试：``http(s)://域名/favicon.ico``、``/favicon.png``、
+   ``/apple-touch-icon.png``、``/apple-touch-icon-precomposed.png``；
+2. 回退到 Google / DuckDuckGo 等公共 favicon 服务；
+3. 校验响应确实是图片（按魔数或 Content-Type），落盘到本地图标缓存目录。
+
+自动获取时一律用 ``http(s)://域名/图标`` 这类最简逻辑，不解析页面里带路径的
+``<link rel="icon">`` 链接，避免被 ``/static/...``、``/assets/...`` 等复杂路径干扰。
 
 网络请求统一走 :func:`lib.proxy_pool.make_session`，与其它 Web 工具共用
 全局代理池；当全局代理启用但池内无可用代理时会抛
@@ -15,13 +18,10 @@
 
 from __future__ import annotations
 
-import base64
 import hashlib
-import re
 import shutil
-from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import requests
 
@@ -31,8 +31,6 @@ from lib import proxy_pool
 DEFAULT_TIMEOUT = 8
 #: 图标文件大小上限（2 MB），避免有些站点把整张图 / HTML 当 favicon 返回
 MAX_ICON_BYTES = 2 * 1024 * 1024
-#: 解析页面时最多读取的 HTML 字节数
-MAX_HTML_BYTES = 512 * 1024
 
 #: 公共 favicon 兜底服务（{host} 会被替换成域名）
 THIRD_PARTY_SOURCES: tuple[str, ...] = (
@@ -62,8 +60,6 @@ _CTYPE_EXT = {
     "image/svg+xml": ".svg",
     "image/tiff": ".tif",
 }
-
-_DATA_URI_RE = re.compile(r"^data:(image/[\w.+-]+)(;base64)?,(.*)$", re.S | re.I)
 
 
 class FaviconError(ValueError):
@@ -141,118 +137,11 @@ def _safe_extension(ext: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# HTML 解析
-# ---------------------------------------------------------------------------
-class _IconLinkParser(HTMLParser):
-    """收集页面里的图标链接，按「质量」排序后返回。"""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.icons: list[tuple[int, str]] = []
-
-    def handle_starttag(self, tag, attrs) -> None:  # noqa: N802  Qt/HTML 约定
-        if tag.lower() != "link":
-            return
-        attr = {str(k).lower(): str(v or "") for k, v in attrs}
-        rel = attr.get("rel", "").lower()
-        link_type = attr.get("type", "").lower()
-        tokens = rel.split()
-        if not any("icon" in token for token in tokens) and \
-                not link_type.startswith("image/"):
-            return
-        href = attr.get("href", "").strip()
-        if not href:
-            return
-
-        # 数字越小优先级越高：apple-touch-icon 通常尺寸更大、更清晰
-        if "apple-touch-icon" in rel:
-            priority = 0
-        elif "mask-icon" in rel:
-            priority = 3
-        elif "shortcut" in rel:
-            priority = 2
-        else:
-            priority = 1
-
-        # 有 sizes 属性时，尺寸越大越优先（同一优先级内靠前）
-        sizes = attr.get("sizes", "")
-        try:
-            first = sizes.split()[0]
-            width = int(first.split("x", 1)[0])
-            if width >= 96:
-                priority -= 1
-        except (ValueError, IndexError):
-            pass
-        self.icons.append((priority, href))
-
-    def sorted_hrefs(self) -> list[str]:
-        return [href for _priority, href in sorted(self.icons, key=lambda x: x[0])]
-
-
-def _page_icon_candidates(session: requests.Session, url: str,
-                          timeout: float) -> list[str]:
-    """请求页面并从 HTML 中提取图标 URL；失败返回空列表。"""
-    try:
-        resp = session.get(
-            url, timeout=timeout, allow_redirects=True,
-            headers={"User-Agent": proxy_pool.USER_AGENT})
-    except requests.RequestException:
-        return []
-    if resp.status_code >= 400:
-        return []
-
-    ctype = resp.headers.get("Content-Type", "").lower()
-    if ctype and "html" not in ctype and "xml" not in ctype:
-        return []
-
-    raw = resp.content[:MAX_HTML_BYTES]
-    encoding = resp.encoding or "utf-8"
-    try:
-        html = raw.decode(encoding, errors="ignore")
-    except LookupError:
-        html = raw.decode("utf-8", errors="ignore")
-
-    parser = _IconLinkParser()
-    try:
-        parser.feed(html)
-    except Exception:  # noqa: BLE001  解析失败按「没有图标链接」处理
-        return []
-
-    base = resp.url or url
-    candidates: list[str] = []
-    for href in parser.sorted_hrefs():
-        href = href.strip()
-        if href.startswith("data:"):
-            candidates.append(href)
-        else:
-            candidates.append(urljoin(base, href))
-    return candidates
-
-
-# ---------------------------------------------------------------------------
 # 下载
 # ---------------------------------------------------------------------------
-def _decode_data_uri(uri: str) -> bytes | None:
-    match = _DATA_URI_RE.match(uri)
-    if not match:
-        return None
-    _ctype, is_base64, payload = match.groups()
-    try:
-        if is_base64:
-            data = base64.b64decode(payload, validate=False)
-        else:
-            from urllib.parse import unquote_to_bytes
-            data = unquote_to_bytes(payload)
-    except (ValueError, TypeError):
-        return None
-    return data if is_image_bytes(data) else None
-
-
 def _fetch_candidate(session: requests.Session, candidate: str,
                      timeout: float) -> bytes | None:
     """下载单个候选图标；不是图片 / 请求失败返回 None。"""
-    if candidate.startswith("data:"):
-        return _decode_data_uri(candidate)
     try:
         resp = session.get(
             candidate, timeout=timeout, allow_redirects=True,
@@ -272,7 +161,7 @@ def fetch_favicon(url: str, timeout: float = DEFAULT_TIMEOUT,
                   log=None) -> bytes:
     """抓取 ``url`` 对应网站的 favicon，返回图片字节。
 
-    依次尝试：页面内声明的图标 → 根目录 favicon → apple-touch-icon →
+    依次尝试：根目录 favicon.ico / favicon.png → apple-touch-icon →
     公共 favicon 服务。全部失败时抛 :class:`FaviconError`。
     """
     target = normalize_url(url)
@@ -286,16 +175,15 @@ def fetch_favicon(url: str, timeout: float = DEFAULT_TIMEOUT,
         host = (parsed.hostname or "").lower()
         origin = f"{parsed.scheme}://{parsed.netloc}"
 
+        # 只按「根路径图标」尝试，不解析页面里带路径的 icon 链接：
+        # 自动获取时一律用 http(s)://域名/图标 这类最简逻辑，避免被页面上
+        # /static/... /assets/... 等复杂路径干扰。
         candidates: list[tuple[str, float]] = [
-            (item, timeout)
-            for item in _page_icon_candidates(session, target, timeout)
-        ]
-        candidates.extend((
             (f"{origin}/favicon.ico", timeout),
             (f"{origin}/favicon.png", timeout),
             (f"{origin}/apple-touch-icon.png", timeout),
             (f"{origin}/apple-touch-icon-precomposed.png", timeout),
-        ))
+        ]
         if host:
             for template in THIRD_PARTY_SOURCES:
                 candidates.append((

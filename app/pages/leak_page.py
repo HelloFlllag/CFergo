@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 )
 from qfluentwidgets import TableWidget
 
+from app.widgets import table_export
 from app.widgets.no_wheel import NoWheelSpinBox
 from lib import leak_scan
 from lib.watermark import resolve_output_dir
@@ -192,6 +193,17 @@ class LeakScanPage(QWidget):
         clear_btn.setObjectName("ghbtn")
         clear_btn.clicked.connect(self._clear_log)
         buttons.addWidget(clear_btn)
+        copy_btn = QPushButton("复制全部")
+        copy_btn.setObjectName("ghbtn")
+        copy_btn.setToolTip("复制全部结果（制表符分列，可直接粘进 Excel）")
+        copy_btn.clicked.connect(lambda: self._copy_results(False))
+        buttons.addWidget(copy_btn)
+
+        export_btn = QPushButton("导出结果…")
+        export_btn.setObjectName("ghbtn")
+        export_btn.setToolTip("导出全部结果为 CSV / TXT 文件")
+        export_btn.clicked.connect(self._export_results)
+        buttons.addWidget(export_btn)
         buttons.addStretch(1)
         layout.addLayout(buttons)
 
@@ -399,6 +411,22 @@ class LeakScanPage(QWidget):
                 cell.setForeground(QColor(self.theme.success))
             cell.setToolTip(str(item.get("url", "")))
             self.table.setItem(row, col, cell)
+
+
+    # ------------------------------------------------------------------ 结果交付
+    def _copy_results(self, selected_only: bool) -> None:
+        n = table_export.copy_table(self.table, selected_only=selected_only)
+        if n == 0:
+            what = "选中的" if selected_only else ""
+            self._set_status(False, f"没有可复制的{what}结果。")
+            return
+        self._set_status(True, f"已复制 {n} 条结果到剪贴板。")
+
+    def _export_results(self) -> None:
+        ok, msg = table_export.export_table(
+            self.table, self, "leakscan_results", store=self.store)
+        if msg:
+            self._set_status(ok, msg)
 
     def _set_status(self, ok: bool, text: str) -> None:
         self.status_label.setText(text)

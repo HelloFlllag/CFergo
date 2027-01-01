@@ -17,11 +17,15 @@
 
 from __future__ import annotations
 
+import atexit
+import json
 import os
 import socket
 import subprocess
 import sys
+import weakref
 from pathlib import Path
+from urllib.parse import quote
 from typing import Any, Callable
 
 #: 默认监听地址与端口（与 mcp/start_http.cmd 保持一致）
@@ -142,7 +146,12 @@ def registry_summary() -> dict:
     for path in (str(root), str(mcp_dir)):
         if path not in sys.path:
             sys.path.insert(0, path)
-    from 28zenro_mcp.ops import GROUPS, IMPORT_ERRORS  # noqa: E402
+    # 模块名以数字开头（``28zenro_mcp``），不能用 ``from X import`` 语法（
+    # Python 会把它当十进制字面量报 SyntaxError），改用 importlib 动态导入。
+    import importlib
+    _ops = importlib.import_module("28zenro_mcp.ops")
+    GROUPS = _ops.GROUPS
+    IMPORT_ERRORS = _ops.IMPORT_ERRORS
 
     groups: list[dict] = []
     for group in GROUPS:
@@ -187,13 +196,35 @@ def apply_disabled_groups(group_names: list[str], disabled: list[str]) -> list[s
     return [name for name in group_names if name not in blocked or name in protect]
 
 
+#: 所有存活的进程句柄（弱引用），供 atexit 统一回收。
+_live_procs: weakref.WeakSet["McpServerProcess"] = weakref.WeakSet()
+_atexit_registered = False
+
+
+def _atexit_cleanup() -> None:
+    """进程正常退出时兜底停止所有由本模块拉起的 MCP 子进程。"""
+    for handle in list(_live_procs):
+        try:
+            handle.stop()
+        except Exception:  # noqa: BLE001  atexit 里不能抛异常
+            pass
+
+
 class McpServerProcess:
     """一个 MCP HTTP 服务子进程的句柄：启动 / 停止 / 状态 / 输出回调。"""
 
     def __init__(self) -> None:
+        global _atexit_registered
         self._proc: subprocess.Popen | None = None
         self._host = DEFAULT_HOST
         self._port = DEFAULT_PORT
+        # Windows Job Object 兜底：父进程崩溃/强杀时 OS 自动回收子进程。
+        from lib import proc_guard
+        self._guard = proc_guard.ProcessGuard()
+        _live_procs.add(self)
+        if not _atexit_registered:
+            atexit.register(_atexit_cleanup)
+            _atexit_registered = True
 
     # ------------------------------------------------------------ 状态
     @property
@@ -266,6 +297,8 @@ class McpServerProcess:
                 bufsize=1,
                 **kwargs,
             )
+            # OS 级兜底：把子进程绑定到父进程生命周期（Windows Job Object）。
+            self._guard.bind(self._proc)
         except OSError as exc:
             self._proc = None
             if on_output:
@@ -282,6 +315,8 @@ class McpServerProcess:
         """优雅停止：先 terminate，超时后 kill。"""
         proc = self._proc
         self._proc = None
+        # 关闭进程守卫（Windows 下会连带清理 job 内进程）。
+        self._guard.close()
         if proc is None:
             return
         if proc.poll() is not None:
@@ -332,13 +367,58 @@ def fetch_sessions(host: str, port: int, timeout: float = 1.0) -> dict | None:
 
     返回结构化快照；服务未监听 / 端点不存在 / 超时 / 非 JSON 时返回 ``None``。
     """
-    import json
     import urllib.request
 
     url = f"http://{host}:{port}/__sessions"
+    req = urllib.request.Request(url, headers=auth_headers())
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         return data
     except Exception:  # noqa: BLE001  网络/解析失败统一降级
         return None
+
+
+def auth_headers() -> dict[str, str]:
+    """若密钥池非空，返回带第一把有效 Bearer 的请求头（供管理端点调用）。
+
+    服务端对池中任意一把都放行，故这里取第一把即可。若需要逐把尝试，
+    可用 :func:`auth_token_pool` 自行构造请求头。
+    """
+    pool = auth_token_pool()
+    return {"Authorization": f"Bearer {pool[0]}"} if pool else {}
+
+
+def auth_token_pool() -> list[str]:
+    """读取当前鉴权密钥池（供 GUI 展示 / 管理端点逐把尝试）。"""
+    try:
+        mcp_dir = project_root() / "mcp"
+        if str(mcp_dir) not in sys.path:
+            sys.path.insert(0, str(mcp_dir))
+        import importlib
+        auth = importlib.import_module("28zenro_mcp.auth")
+        return auth.read_token_pool()
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def disconnect_session(host: str, port: int, session_id: str,
+                       timeout: float = 1.0) -> bool:
+    """请求 HTTP 服务断开指定会话；成功返回 True。
+
+    管理端点受 Bearer 鉴权保护，这里自动带上 store 中配置的 token。
+    """
+    import urllib.request
+
+    # Session IDs are opaque header values. Encode them as one path segment so
+    # a malformed or malicious ID cannot change the management endpoint path.
+    encoded_id = quote(str(session_id), safe="")
+    url = f"http://{host}:{port}/__sessions/{encoded_id}/disconnect"
+    req = urllib.request.Request(url, data=b"", method="POST",
+                                 headers=auth_headers())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return bool(data.get("ok"))
+    except Exception:  # noqa: BLE001  网络/解析/鉴权失败统一降级
+        return False

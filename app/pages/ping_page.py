@@ -152,9 +152,8 @@ class PingPage(QWidget):
         api_layout.setSpacing(8)
 
         api_hint = QLabel(
-            "默认使用接口盒子公共示例 ID / KEY（免费，共享每分钟频次）。如需独享频次，"
-            "请到 www.apihz.cn 注册获取自己的 ID 与 KEY 后填入；也可经网关中转或"
-            "更换兼容服务（地址、dy 参数、自定义 Header）。")
+            "请先到 www.apihz.cn 注册获取自己的 ID 与 KEY 后填入；"
+            "也可经网关中转或更换兼容服务（地址、dy 参数、自定义 Header）。")
         api_hint.setObjectName("caption")
         api_hint.setWordWrap(True)
         api_layout.addWidget(api_hint)
@@ -166,11 +165,13 @@ class PingPage(QWidget):
         self.api_base_edit.setPlaceholderText(ping_probe.DEFAULT_BASE_URL)
         api_form.addRow("API 地址", self.api_base_edit)
         self.api_id_edit = QLineEdit()
-        self.api_id_edit.setPlaceholderText(ping_probe.DEFAULT_API_ID)
+        self.api_id_edit.setPlaceholderText(
+            ping_probe.DEFAULT_API_ID or "请输入用户 ID")
         api_form.addRow("用户 ID", self.api_id_edit)
         self.api_key_edit = QLineEdit()
         self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key_edit.setPlaceholderText(ping_probe.DEFAULT_API_KEY)
+        self.api_key_edit.setPlaceholderText(
+            ping_probe.DEFAULT_API_KEY or "请输入通讯密钥")
         api_form.addRow("通讯密钥", self.api_key_edit)
         self.dy_edit = QLineEdit()
         self.dy_edit.setPlaceholderText(ping_probe.DEFAULT_DY)

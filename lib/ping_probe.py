@@ -5,8 +5,8 @@
 主机发起 ICMP Ping 检测，一次请求同步返回全部节点的延迟与解析 IP：
 - run_ping    提交检测并解析节点结果，返回 :class:`PingReport`
 
-接口文档示例（公共 ID / KEY，共享每分钟频次，接口本身免费）：
-``https://cn.apihz.cn/api/wangzhan/pingplus.php?id=&key=&dy=0&host=<域名>``
+接口文档（需自行到服务商注册并配置 ID / KEY）：
+请将 ``api_id`` 与 ``api_key`` 填入配置后再调用。
 
 本模块同时预留 ``base_url`` / ``api_id`` / ``api_key`` / ``dy`` / 自定义 Header
 这些可配置项，便于替换为其它兼容服务或经网关中转。
@@ -25,11 +25,11 @@ from urllib.parse import urlencode
 
 from .llm_codec import parse_headers  # noqa: F401  供界面层复用
 
-#: 默认服务地址（apihz.cn 免费多地 Ping 接口，公共示例 ID / KEY）
+#: 默认服务地址（apihz.cn 免费多地 Ping 接口）
 DEFAULT_BASE_URL = "https://cn.apihz.cn/api/wangzhan/pingplus.php"
-#: 默认用户 ID（接口盒子公共示例 ID）
+#: 默认用户 ID（留空，需用户自行配置）
 DEFAULT_API_ID = ""
-#: 默认通讯密钥（接口盒子公共示例 KEY）
+#: 默认通讯密钥（留空，需用户自行配置）
 DEFAULT_API_KEY = ""
 #: 默认附加参数 dy
 DEFAULT_DY = "0"

@@ -16,8 +16,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.pages.about_page import AVATAR_PATH, circular_pixmap
-
 #: 启动时随机滚动的一句话（CTF / 密码学主题）
 SPLASH_QUOTES: tuple[str, ...] = (
     "正在破译启动序列…",
@@ -40,8 +38,6 @@ SPLASH_QUOTES: tuple[str, ...] = (
 
 #: 卡片圆角（与主题 BTN_RADIUS 视觉一致）
 CARD_RADIUS = 12
-#: 头像尺寸（像素）
-AVATAR_SIZE = 88
 #: 卡片宽度
 CARD_WIDTH = 260
 
@@ -84,17 +80,6 @@ class SplashScreen(QWidget):
         box.setContentsMargins(24, 26, 24, 22)
         box.setSpacing(10)
         box.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        # 圆形头像（素材缺失时自动隐藏，不影响整体）
-        self.avatar = QLabel()
-        pixmap = circular_pixmap(AVATAR_PATH, AVATAR_SIZE)
-        if pixmap is not None:
-            self.avatar.setPixmap(pixmap)
-            self.avatar.setFixedSize(AVATAR_SIZE, AVATAR_SIZE)
-            self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        else:
-            self.avatar.hide()
-        box.addWidget(self.avatar, 0, Qt.AlignmentFlag.AlignCenter)
 
         # 名称
         name = QLabel("28zenro")

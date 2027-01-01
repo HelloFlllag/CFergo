@@ -14,6 +14,8 @@ stdio 模式由宿主以子进程方式拉起，不在本页管理范围内。
 
 from __future__ import annotations
 
+import sys
+
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QTabWidget,
@@ -152,9 +155,9 @@ class McpServerPage(QWidget):
         self.sessions_summary.setObjectName("caption")
         self.sessions_summary.setWordWrap(True)
         layout.addWidget(self.sessions_summary)
-        self.sessions_table = QTableWidget(0, 4)
+        self.sessions_table = QTableWidget(0, 5)
         self.sessions_table.setHorizontalHeaderLabels(
-            ("session_id", "来源", "User-Agent", "最近活跃"))
+            ("session_id", "来源", "User-Agent", "最近活跃", "操作"))
         self.sessions_table.verticalHeader().setVisible(False)
         self.sessions_table.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows)
@@ -166,8 +169,45 @@ class McpServerPage(QWidget):
         self.sessions_table.setColumnWidth(1, 150)
         self.sessions_table.setColumnWidth(2, 240)
         sheader.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        sheader.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
+        self.sessions_table.setColumnWidth(4, 70)
         self.sessions_table.verticalHeader().setDefaultSectionSize(24)
         layout.addWidget(self.sessions_table, 1)
+
+        # -- 鉴权密钥池 --
+        auth_label = QLabel("鉴权密钥池（Bearer Token · 命中任意一把即通过）")
+        auth_label.setObjectName("section")
+        layout.addWidget(auth_label)
+        self.auth_status = QLabel("")
+        self.auth_status.setObjectName("caption")
+        self.auth_status.setWordWrap(True)
+        layout.addWidget(self.auth_status)
+        self.auth_list = QListWidget()
+        self.auth_list.setSelectionMode(
+            QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.auth_list.setMaximumHeight(110)
+        self.auth_list.setToolTip("已启用的密钥（脱敏显示）；选中后可删除。")
+        layout.addWidget(self.auth_list)
+        auth_row = QHBoxLayout()
+        auth_row.setSpacing(8)
+        add_key_btn = QPushButton("新增密钥")
+        add_key_btn.setObjectName("ghbtn")
+        add_key_btn.setToolTip("生成一把随机密钥加入池中；HTTP 服务重启后生效。")
+        add_key_btn.clicked.connect(self._generate_token)
+        auth_row.addWidget(add_key_btn)
+        del_key_btn = QPushButton("删除选中")
+        del_key_btn.setObjectName("ghbtn")
+        del_key_btn.setToolTip("从池中删除选中的密钥（可多选）。")
+        del_key_btn.clicked.connect(self._delete_selected_tokens)
+        auth_row.addWidget(del_key_btn)
+        clear_key_btn = QPushButton("清空密钥池")
+        clear_key_btn.setObjectName("ghbtn")
+        clear_key_btn.setToolTip("清空后 HTTP 服务不再鉴权（仅建议本地回环使用）。")
+        clear_key_btn.clicked.connect(self._clear_token)
+        auth_row.addWidget(clear_key_btn)
+        auth_row.addStretch(1)
+        layout.addLayout(auth_row)
+        self._refresh_auth_status()
 
         # -- 日志 --
         log_label = QLabel("服务日志")
@@ -570,6 +610,122 @@ class McpServerPage(QWidget):
                 elif col == 2:
                     item.setToolTip(ua)
                 self.sessions_table.setItem(row, col, item)
+            # 断开按钮（软断开：客户端下次请求收到 410 并失效）
+            btn = QPushButton("断开")
+            btn.setObjectName("ghost")
+            btn.setToolTip("断开该连接（客户端下次请求时生效）")
+            btn.setEnabled(not bool(s.get("disconnecting")))
+            btn.clicked.connect(lambda _c=False, s_id=sid: self._disconnect(s_id))
+            self.sessions_table.setCellWidget(row, 4, btn)
+
+    def _disconnect(self, session_id: str) -> None:
+        """踢除单个连接。"""
+        if not session_id:
+            return
+        host, port = self._host(), self._port()
+        ok = msc.disconnect_session(host, port, session_id)
+        if ok:
+            self._append_log(f">>> 已请求断开连接 {session_id[:12]}…")
+        else:
+            self._append_log(f"[warn] 断开失败（连接可能已失效或服务版本不支持）")
+        self._refresh_sessions(True)
+
+    # ------------------------------------------------------------- 鉴权密钥池
+    def _auth_module(self):
+        import importlib
+        mcp_dir = msc.project_root() / "mcp"
+        if str(mcp_dir) not in sys.path:
+            sys.path.insert(0, str(mcp_dir))
+        return importlib.import_module("28zenro_mcp.auth")
+
+    def _current_tokens(self) -> list[str]:
+        cfg = self.store.get("mcp_server", default={}) or {}
+        auth = self._auth_module()
+        pool = auth.normalize_pool(cfg.get("auth_tokens"))
+        if pool:
+            return pool
+        # 兼容旧单值字段
+        legacy = str(cfg.get("auth_token") or "").strip()
+        return [legacy] if legacy else []
+
+    def _save_tokens(self, tokens: list[str]) -> None:
+        auth = self._auth_module()
+        clean = auth.normalize_pool(tokens)
+        self.store.setv(clean, "mcp_server", "auth_tokens")
+        # 清掉旧字段，避免与新池语义冲突（新池优先，旧值不再生效）
+        self.store.setv("", "mcp_server", "auth_token")
+        self.store.save()
+        self._refresh_auth_status()
+
+    @staticmethod
+    def _mask_token(token: str) -> str:
+        return token[:6] + "…" + token[-4:] if len(token) > 12 else "…"
+
+    def _refresh_auth_status(self) -> None:
+        if not hasattr(self, "auth_status"):
+            return
+        tokens = self._current_tokens()
+        if tokens:
+            self.auth_status.setText(
+                f"已启用鉴权：密钥池 {len(tokens)} 把，命中任意一把即可通过"
+                "（HTTP 服务重启后生效）。")
+        else:
+            self.auth_status.setText(
+                "未启用鉴权——任何能访问该端口的人都可调用全部工具。"
+                "建议新增密钥，尤其当监听地址非 127.0.0.1 时。")
+        self.auth_list.clear()
+        for token in tokens:
+            item = QListWidgetItem(self._mask_token(token))
+            item.setData(Qt.ItemDataRole.UserRole, token)  # 存完整值供删除比对
+            item.setToolTip("完整密钥不展示；删除按键值精确匹配")
+            self.auth_list.addItem(item)
+
+    def _generate_token(self) -> None:
+        auth = self._auth_module()
+        token = auth.generate_token()
+        tokens = self._current_tokens()
+        if token in tokens:  # 理论上不可能，防御性
+            return
+        tokens.append(token)
+        self._save_tokens(tokens)
+        QMessageBox.information(
+            self, "已新增鉴权密钥",
+            f"新密钥（仅显示这一次，请妥善保存）：\n\n{token}\n\n"
+            f"当前密钥池共 {len(tokens)} 把，任意一把均可通过。\n"
+            "调用方需在请求头带上：\nAuthorization: Bearer <密钥>\n\n"
+            "HTTP 服务重启后生效。")
+        self._append_log(f">>> 已新增鉴权密钥（当前池 {len(tokens)} 把，重启后生效）")
+
+    def _delete_selected_tokens(self) -> None:
+        selected = self.auth_list.selectedItems()
+        if not selected:
+            QMessageBox.information(self, "删除密钥", "请先在列表中选中要删除的密钥。")
+            return
+        to_delete = {str(it.data(Qt.ItemDataRole.UserRole)) for it in selected}
+        tokens = self._current_tokens()
+        remaining = [t for t in tokens if t not in to_delete]
+        if len(remaining) == len(tokens):
+            return
+        self._save_tokens(remaining)
+        if remaining:
+            self._append_log(
+                f">>> 已删除 {len(to_delete)} 把密钥（剩余 {len(remaining)} 把）")
+        else:
+            self._append_log("[warn] 已删除全部密钥，密钥池现为空（重启后无鉴权）")
+
+    def _clear_token(self) -> None:
+        tokens = self._current_tokens()
+        if not tokens:
+            return
+        reply = QMessageBox.question(
+            self, "清空鉴权密钥池",
+            f"将删除全部 {len(tokens)} 把密钥，此后 HTTP 服务不再鉴权，"
+            "任何能访问该端口的人都能调用全部工具。确定继续？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        self._save_tokens([])
+        self._append_log("[warn] 已清空鉴权密钥池（重启 HTTP 服务后生效）")
 
     def _append_log(self, line: str) -> None:
         self.log_view.appendPlainText(line)

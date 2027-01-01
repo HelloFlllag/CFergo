@@ -31,9 +31,20 @@ class TestJwt:
         assert jwt.verify(token, "secret") is True
         assert jwt.verify(token, "wrong") is False
 
-    def test_none_algorithm_verify(self):
+    def test_none_algorithm_requires_explicit_opt_in(self):
         token = jwt.create({"sub": "x"}, {"a": "b"}, key=None, algorithm="none")
-        assert jwt.verify(token, key=None) is True
+        # 安全默认：无签名令牌不能通过校验，即使 key 传什么都不行。
+        assert jwt.verify(token, key=None) is False
+        assert jwt.verify(token, key="any") is False
+        # 仅 CTF 场景显式开启后才按「未签名即合法」语义通过。
+        assert jwt.verify(token, key=None, allow_none=True) is True
+
+    def test_verify_honors_expected_alg(self):
+        token = jwt.create({"sub": "x"}, {"a": "b"}, key="secret",
+                           algorithm="HS256")
+        assert jwt.verify(token, "secret", expected_alg="HS256") is True
+        assert jwt.verify(token, "secret", expected_alg="HS512") is False
+        assert jwt.verify(token, "secret", expected_alg="none") is False
 
     def test_b64url(self):
         assert jwt.b64url_encode(b"a>b?") == "YT5iPw"

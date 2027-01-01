@@ -7,6 +7,7 @@
 对外暴露：
     base_codec          Base 系列编解码纯函数
     rot_codec           ROT 系列移位纯函数
+    morse_codec         摩斯电码编解码纯函数
     hash_codec          哈希摘要纯函数
     number_base_codec   2~16 进制互转纯函数
     string_codec        字符串编码工具纯函数（URL / ASCII / JWT / 大小写 / 字数统计）
@@ -53,6 +54,7 @@ from . import (
     leak_scan,
     llm_codec,
     md5_crash,
+    morse_codec,
     mysql_brute,
     number_base_codec,
     ping_probe,
@@ -76,6 +78,7 @@ __all__ = [
     "base_codec",
     "char_codec",
     "rot_codec",
+    "morse_codec",
     "hash_codec",
     "file_hex_codec",
     "hostsearch",

@@ -26,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
-from lib import char_codec, hash_codec, rot_codec, string_codec
+from lib import char_codec, hash_codec, morse_codec, rot_codec, string_codec
 from lib import base_codec
 
 # ---------------------------------------------------------------------------
@@ -229,6 +229,9 @@ def _classic_ops() -> list[CryptoOp]:
                  desc="通用 ROT 移位"),
         CryptoOp(op_id="classic.pigpen", label="猪圈密码", group="古典 / 移位",
                  fn=char_codec.pigpen_encrypt, desc="猪圈符号替换"),
+        CryptoOp(op_id="classic.morse", label="摩斯密码", group="古典 / 移位",
+                 fn=morse_codec.morse_encrypt,
+                 desc="摩斯电码（字母 / 数字 / 常用标点）"),
         CryptoOp(op_id="str.url_encode", label="URL 编码（保留英文数字）",
                  group="字符串", fn=string_codec.url_encode,
                  desc="对非字母数字字符做百分号编码"),

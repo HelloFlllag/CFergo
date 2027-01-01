@@ -302,6 +302,7 @@ def category_label(category: str) -> str:
 def _build_registry() -> tuple[ToolSpec, ...]:
     from lib import (
         char_codec,
+        morse_codec,
         rot_codec,
         string_codec,
     )
@@ -512,6 +513,15 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         page="app.pages.json_page:JsonPage",
     ))
 
+    # -- SQL 语句格式化（独立页面：格式化 / 压缩 / 关键字规则） ---------
+    tools.append(ToolSpec(
+        id="sql_format", name="SQL 格式化", category=CATEGORY_STRING,
+        kind=KIND_PAGE, hub=HUB_CRYPTO,
+        description="SQL 语句格式化 / 压缩，关键字大写、子句换行、括号对齐，字符串 / 注释整体保留",
+        page="app.pages.sql_format_page:SqlFormatPage",
+        keywords="sql 格式化 压缩 美化 格式化语句 数据库",
+    ))
+
     # -- 字符加解密 --------------------------------------------------------
     tools.append(ToolSpec(
         id="caesar", name="凯撒密码", category=CATEGORY_CHAR,
@@ -523,6 +533,13 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         id="pigpen", name="猪圈密码", category=CATEGORY_CHAR,
         kind=KIND_TWO_WAY, enc=char_codec.pigpen_encrypt, dec=char_codec.pigpen_decrypt,
         failure="猪圈密码",
+    ))
+    tools.append(ToolSpec(
+        id="morse", name="摩斯密码", category=CATEGORY_CHAR,
+        kind=KIND_TWO_WAY, enc=morse_codec.morse_encrypt, dec=morse_codec.morse_decrypt,
+        failure="摩斯密码",
+        description="摩斯电码加解密：字母 / 数字 / 常用标点，字母空格分隔、单词 / 分隔",
+        keywords="morse 摩斯 摩丝 电码 电报",
     ))
 
     # -- 翻译 / 独立工具（页面形态） ---------------------------------------
@@ -730,6 +747,15 @@ def _build_registry() -> tuple[ToolSpec, ...]:
         id="pomodoro", name="番茄时钟", category=CATEGORY_EFFICIENCY,
         kind=KIND_PAGE, description="专注 / 休息循环计时，阶段结束系统通知",
         page="app.pages.pomodoro_page:PomodoroPage",
+    ))
+
+    # 待办事项（侧边栏独立入口：增删 / 分组 / 时间 / 完成 / Markdown） ----
+    tools.append(ToolSpec(
+        id="todo", name="待办", category=CATEGORY_EFFICIENCY,
+        kind=KIND_PAGE,
+        description="待办事项管理：增删、分组、时间定义、完成状态、Markdown 内容",
+        page="app.pages.todo_page:TodoPage",
+        keywords="待办 todo 任务 清单 提醒 分组 markdown",
     ))
 
     # -- 局域网传输（本机开 HTTP 服务 / 输 4 位密码加入他人频道） ----------

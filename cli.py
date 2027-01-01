@@ -1,31 +1,4 @@
 # -*- coding: utf-8 -*-
-"""28zenro 命令行调度入口。
-
-把桌面端工具以命令行方式拉起来跑、返回结果，用于脚本化、批量处理与 CI 集成。
-
-与 GUI 的关系
--------------
-- 只依赖纯逻辑层：``lib.*``（纯函数）+ ``app.registry`` / ``app.store``
-  （均无 Qt 依赖），因此未安装 PySide6 的机器也能运行本入口；
-- 启动时复用 :class:`app.store.SettingsStore` 读取 ``config.json``（含全局
-  代理池配置与各 Web 工具的默认参数），保证 CLI 与 GUI 行为一致；
-- Web 工具统一走 ``lib.proxy_pool``，与 GUI 共用「全局代理池」。
-
-用法
-----
-    python cli.py list                          # 列出全部工具
-    python cli.py webfuzz https://example.com   # Web Fuzz
-    python cli.py dns example.com               # DNS 解析
-    python cli.py ... --json                    # 结构化输出（供脚本/Agent）
-    python cli.py ... --config <path>           # 指定 config.json（默认用户目录）
-
-约定
-----
-- 子命令名与 ``app.registry.ToolSpec.id`` 一一对应，未来可自动化生成；
-- 默认输出人类可读文本，加 ``--json`` 输出统一结构 ``{ok, tool, result|error}``；
-- 业务失败（各 lib 的 ``*Error`` 异常）打印到 stderr 并返回非零退出码。
-"""
-
 from __future__ import annotations
 
 import argparse

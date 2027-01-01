@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
     QMenu,
@@ -287,6 +286,9 @@ class _LinkDialog(QDialog):
 
         self.setWindowTitle("编辑快捷链接" if link else "添加快捷链接")
         self.setModal(True)
+        # 卡片式背景，跟随明暗主题（否则全局 QSS 的 transparent 会露出系统底色）
+        self.setObjectName("card")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.resize(520, 300)
         self._build()
         self._fill()
@@ -472,6 +474,94 @@ class _LinkDialog(QDialog):
     def values(self) -> dict:
         """保存后的字段（只在 ``exec()`` 返回 Accepted 后使用）。"""
         return self._result or {}
+
+
+class _GroupNameDialog(QDialog):
+    """新建 / 重命名分组的名称输入对话框（带图标预览与校验）。"""
+
+    def __init__(self, theme, title: str, caption: str,
+                 initial: str = "", parent=None) -> None:
+        super().__init__(parent)
+        self.theme = theme
+        self._result = ""
+
+        self.setWindowTitle(title)
+        self.setModal(True)
+        self.setFixedWidth(420)
+        # 用卡片式背景，让对话框跟随明暗主题切换（全局 QSS 的
+        # ``QWidget { background: transparent }`` 会让普通对话框露出系统底色）
+        self.setObjectName("card")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._build(title, caption, initial)
+
+    def _build(self, title: str, caption: str, initial: str) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 20, 24, 16)
+        outer.setSpacing(12)
+
+        # 标题 + 说明
+        heading = QLabel(title)
+        heading.setObjectName("title")
+        outer.addWidget(heading)
+
+        if caption:
+            cap = QLabel(caption)
+            cap.setObjectName("caption")
+            cap.setWordWrap(True)
+            outer.addWidget(cap)
+
+        # 分组名输入框（带居中占位符）
+        self.name_edit = QLineEdit(initial)
+        self.name_edit.setPlaceholderText("例如：常用工具、学习资料、漏洞靶场…")
+        self.name_edit.setClearButtonEnabled(True)
+        self.name_edit.setMaxLength(40)
+        self.name_edit.returnPressed.connect(self._on_ok)
+        self.name_edit.textChanged.connect(self._refresh)
+        outer.addWidget(self.name_edit)
+
+        # 底部：字符计数 + 提示
+        footer = QHBoxLayout()
+        footer.setSpacing(8)
+        self.count_label = QLabel("")
+        self.count_label.setObjectName("caption")
+        footer.addWidget(self.count_label)
+        footer.addStretch(1)
+        outer.addLayout(footer)
+
+        # 按钮
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        buttons.addStretch(1)
+        cancel_btn = QPushButton("取消")
+        cancel_btn.setObjectName("ghbtn")
+        cancel_btn.clicked.connect(self.reject)
+        self.ok_btn = QPushButton("确定")
+        self.ok_btn.setObjectName("ghbtn-primary")
+        self.ok_btn.clicked.connect(self._on_ok)
+        buttons.addWidget(cancel_btn)
+        buttons.addWidget(self.ok_btn)
+        outer.addLayout(buttons)
+
+        self._refresh()
+        self.name_edit.setFocus()
+        self.name_edit.selectAll()
+
+    def _refresh(self, *_args) -> None:
+        text = self.name_edit.text()
+        length = len(text)
+        self.count_label.setText(f"{length} / 40")
+        self.ok_btn.setEnabled(bool(text.strip()))
+
+    def _on_ok(self) -> None:
+        name = self.name_edit.text().strip()
+        if not name:
+            return
+        self._result = name
+        self.accept()
+
+    def name(self) -> str:
+        """输入的分组名（只在 ``exec()`` 返回 Accepted 后使用）。"""
+        return self._result
 
 
 # ---------------------------------------------------------------------------
@@ -801,10 +891,14 @@ class QuickAccessPage(QWidget):
 
     # -------------------------------------------------------------- 分组操作
     def _add_group(self) -> None:
-        name, ok = QInputDialog.getText(
-            self, "新建分组", "分组名称：", text="")
-        name = name.strip()
-        if not ok or not name:
+        dialog = _GroupNameDialog(
+            self.theme, "新建分组",
+            "创建一个新分组来归置同类站点，之后可随时重命名或删除。",
+            parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name()
+        if not name:
             return
         self._data.setdefault("groups", []).append({
             "id": _new_id(),
@@ -819,10 +913,15 @@ class QuickAccessPage(QWidget):
         group = self._find_group(group_id)
         if group is None:
             return
-        name, ok = QInputDialog.getText(
-            self, "重命名分组", "分组名称：", text=str(group.get("name", "")))
-        name = name.strip()
-        if not ok or not name:
+        dialog = _GroupNameDialog(
+            self.theme, "重命名分组",
+            f"为分组「{str(group.get('name', ''))}」输入一个新名称。",
+            initial=str(group.get("name", "")),
+            parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = dialog.name()
+        if not name:
             return
         group["name"] = name
         self._save_data()

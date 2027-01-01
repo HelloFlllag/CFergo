@@ -479,6 +479,12 @@ class SettingsPage(QWidget):
             bool(self.store.get("window_resizable", default=True)))
         self.resizable_check.toggled.connect(self._on_resizable_toggled)
         layout.addWidget(self.resizable_check)
+
+        self.notify_check = QCheckBox("工具任务完成时弹出系统通知")
+        self.notify_check.setChecked(
+            bool(self.store.get("notifications", "task_done", default=True)))
+        self.notify_check.toggled.connect(self._on_notify_toggled)
+        layout.addWidget(self.notify_check)
         return card
 
     def _on_theme_toggled(self, checked: bool) -> None:
@@ -516,6 +522,10 @@ class SettingsPage(QWidget):
 
     def _on_resizable_toggled(self, checked: bool) -> None:
         self.store.setv(bool(checked), "window_resizable")
+        self.store.save()
+
+    def _on_notify_toggled(self, checked: bool) -> None:
+        self.store.setv(bool(checked), "notifications", "task_done")
         self.store.save()
 
     # ------------------------------------------------------- 自定义主题
@@ -756,6 +766,11 @@ class SettingsPage(QWidget):
         self.resizable_check.setChecked(
             bool(self.store.get("window_resizable", default=True)))
         self.resizable_check.blockSignals(False)
+
+        self.notify_check.blockSignals(True)
+        self.notify_check.setChecked(
+            bool(self.store.get("notifications", "task_done", default=True)))
+        self.notify_check.blockSignals(False)
 
         base = theme_module.palette_for(mode)
         self._refresh_color_rows()

@@ -347,10 +347,17 @@ def sign(algorithm: str, signing_input: bytes, key) -> bytes:
         f"不支持的签名算法：{algorithm}。可选：{'、'.join(ALL_ALGORITHMS)}。")
 
 
-def verify(token: str, key) -> bool:
+def verify(token: str, key, *, expected_alg: str | None = None,
+           allow_none: bool = False) -> bool:
     """用 ``key`` 校验 JWT 签名，返回 ``True`` / ``False``。
 
-    ``alg=none`` 的令牌仅当第三段为空时算通过（与「未签名」语义一致）。
+    安全默认：
+
+    - ``alg=none`` 的令牌**一律不通过**，除非显式 ``allow_none=True``
+      （仅 CTF / 教学场景需要，表示"未签名即合法"）；
+    - 给出 ``expected_alg`` 时先核对 token 头部算法，不匹配直接返回
+      ``False``，避免完全信任不可信头部带来的算法混淆风险。
+
     密钥格式错误（如该 PEM 却给了普通字符串）抛 :class:`JwtError`；签名不匹配
     或摘要不符只返回 ``False``，不抛异常。
     """
@@ -358,9 +365,11 @@ def verify(token: str, key) -> bool:
     algorithm = info.algorithm
     if not algorithm:
         raise JwtError("该令牌 Header 缺少 alg 字段，无法校验签名。")
+    if expected_alg is not None and algorithm != expected_alg:
+        return False
 
     if algorithm == ALG_NONE:
-        return not info.has_signature
+        return bool(allow_none and not info.has_signature)
 
     signing_input = info.signing_input
 
