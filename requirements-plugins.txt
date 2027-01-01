@@ -16,3 +16,4 @@ future>=0.18
 PySocks>=1.7
 tenacity>=8.0
 colorama>=0.4
+setuptools>=68
