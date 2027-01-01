@@ -16,7 +16,7 @@ lib/xxx.py               ← 纯函数层（真正的"方法"逻辑，禁止 imp
    ├─→ app/registry.py    @tool 装饰器 / ToolSpec 登记 → 自动发现
    ├─→ app/main_window.py 遍历 REGISTRY 自动实例化页面 → 侧边栏/首页显示
    ├─→ cli.py             @_register("id") → 命令行子命令（可选）
-   └─→ mcp_server.py      @mcp.tool()     → MCP 工具（可选，给 Agent 调用）
+   └─→ mcp/28zenro_mcp/ops/  make_op(...) → MCP op（可选，给 Agent 调用）
 ```
 
 **关键设计：插槽机制**
@@ -243,15 +243,27 @@ def _cmd_gens_wallpaper(parser: argparse.ArgumentParser):
 
 `build_parser()` 会遍历 `_WEB_COMMANDS` 自动生成子命令，无需改主流程。
 
-### MCP 工具（`mcp_server.py`）
+### MCP 工具（`mcp/server.py`）
+
+MCP 能力不再用 `@mcp.tool()` 单独注册，而是在 `mcp/28zenro_mcp/ops/`
+里按「一个组一个工具、一个函数一个 op」声明（唯一事实来源，契约文档自动生成）：
 
 ```python
-@mcp.tool()
-def gens_wallpaper(timeout: float = 10.0) -> dict:
-    """获取一张原神随机壁纸图片直链 URL。"""
-    from lib import gensh_wallpapper
-    return {"url": gensh_wallpapper.get_wallpaper_url(timeout=timeout)}
+# mcp/28zenro_mcp/ops/misc.py
+from ..contract import Group, flt, make_op
+
+OPS = [
+    make_op(gensh_wallpapper.get_wallpaper_url,
+            "获取原神随机壁纸直链（需联网）。",
+            [flt("timeout", default=10.0, desc="超时秒数")],
+            returns="str：图片直链", risk="network"),
+]
+GROUP = Group(name="cn_misc", title="...", summary="...", ops=OPS)
 ```
+
+宿主调用形态统一为 `cn_misc(op="get_wallpaper_url", params={"timeout": 10})`。
+改完运行 `python mcp/server.py --selftest` 核对契约与 lib 签名一致；
+根目录 `mcp_server.py` 只是转发入口，不要再往里加工具。
 
 ---
 

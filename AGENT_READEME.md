@@ -58,6 +58,18 @@
 
 **场景**：凯撒密码（shift 0-25）、猪圈密码。
 
+### 1.3.1 摩斯电码 — `lib/morse_codec.py`
+| 函数 | 返回 |
+|---|---|
+| `morse_encrypt(data, word_sep="/", letter_sep=" ") -> str` | str（明文 → `... --- ...`） |
+| `morse_decrypt(data, word_sep="/", letter_sep=" ") -> str` | str（电码 → 大写明文） |
+
+- 支持 A-Z、0-9 与常用英文标点；编码遇到表外字符会抛 `CodecError`；
+- 默认字母用空格分隔、单词用 `/` 分隔，解码同时兼容 `|` 与 Unicode 圆点 / 长横线；
+- GUI 注册 id 为 `morse`，双向工具，自动参与「密码 Fuzz」。
+
+**场景**：摩斯电码（电报码）编解码。
+
 ### 1.4 哈希 — `lib/hash_codec.py`
 
 > GUI 侧已把 5 个独立哈希工具收拢成「哈希工具」（`app/pages/hash_page.py`
@@ -415,6 +427,7 @@ http_requester.plan(spec, mode="loop", attack="clusterbomb", ...)  # 只算请�
 crypto_interface.list_ops()          # 全部生成器（含参数 schema）
 crypto_interface.transform(["flag", "hi"], "crypto.base64").outputs
 crypto_interface.transform(["abc"], "classic.caesar", {"shift": 3}).outputs
+crypto_interface.transform(["SOS"], "classic.morse").outputs
 crypto_interface.transform(["x"], "gm.sm4_cbc", {"key": "...", "iv": "..."})
 crypto_interface.transform_text("flag\nhi", "hash.md5")
 ```
@@ -549,13 +562,16 @@ python cli.py ... --config <path>           # 指定 config.json
 - **结果类型**：与对应 lib 函数返回值一致（dict/list/dataclass 已 `asdict` 序列化）。
 - **代理**：CLI 与 GUI 共用 `config.json` 的代理池配置。
 
-### 11.1 MCP Server（`mcp_server.py`）
+### 11.1 MCP Server（`mcp/server.py`）
 
-> 工具调用型 Agent（Claude Desktop / Cursor 等）可把本文件注册为 MCP server，
-> 直接以 tool call 形式调用，无需拼命令行。
+> 工具调用型 Agent（Claude Desktop / Cursor 等）可把本服务注册为 MCP server，
+> 直接以 tool call 形式调用，无需拼命令行。**根目录 `mcp_server.py` 现为兼容薄壳，
+> 等价转发到本入口**，旧配置无需修改即可获得完整工具集。
 
 ```bash
-python mcp_server.py                # stdio 传输，由宿主以子进程拉起
+python mcp/server.py                # stdio 传输，由宿主以子进程拉起（推荐）
+python mcp/server.py --http         # streamable-http
+python mcp/server.py --selftest     # 契约审计 + 冒烟（CI 用）
 ```
 
 宿主配置（Claude Desktop `claude_desktop_config.json` / Cursor `.cursor/mcp.json`）：
@@ -565,17 +581,18 @@ python mcp_server.py                # stdio 传输，由宿主以子进程拉起
   "mcpServers": {
     "28zenro": {
       "command": "python",
-      "args": ["D:/Code/pythonCode/CTFcrypto/mcp_server.py"]
+      "args": ["D:/Code/pythonCode/CTFcrypto/mcp/server.py"]
     }
   }
 }
 ```
 
-- 依赖：`pip install mcp`（Python ≥ 3.10），无 GUI 依赖，复用 `lib.*` 与 `config.json` 代理池。
-- 暴露的 tool：`webfuzz` `jsfinder` `fingerprint` `dns_resolve` `subdomain_brute` `hostsearch`
-  `httpscan` `dirscan` `leakscan` `paramfuzz` `portscan` `ssti` `wechat_check`
-  `ping_multi` `mysql_probe`（与 CLI 子命令一一对应）。
-- 所有 tool 返回 JSON dict/list；进度日志走 stderr，不污染协议通道。
+- 依赖：`pip install -r mcp/requirements.txt`（Python ≥ 3.10，**MCP SDK 必须为 1.x**，
+  2.x 已移除 `mcp.server.fastmcp.FastMCP`），无 GUI 依赖。
+- 调用形态：17 个分组工具，统一为 `cn_<group>(op, params)`，返回统一信封
+  `{ok, tool, op, data|error, meta}`；完整 op 表用 `cn_help(op="list")` 发现。
+- 进度日志走 stderr；宿主传 `progressToken` 时另发标准 `notifications/progress`。
+- 客户端发 `notifications/cancelled` 会置位任务停止信号，支持 stop 的长任务尽快退出。
 - 慢工具（`dirscan` / `portscan` / `paramfuzz`）建议用默认参数小范围试探。
 
 ---
@@ -591,7 +608,7 @@ python mcp_server.py                # stdio 传输，由宿主以子进程拉起
 | RSA | `rsa_attack` |
 | 进制 | `number_base` |
 | 字符串 | `url_codec` `ascii_codec` `entity_codec` `esolang` `to_lower` `to_upper` `text_count` `text_diff` `text_dedup` `text_dedup_stats` `json_tool` |
-| 字符 | `caesar` `pigpen` |
+| 字符 | `caesar` `pigpen` `morse` |
 | JWT | `jwt_tool` |
 | Web | `jsfinder` `web_fuzz` `fingerprint` `dns_tool` `hostsearch` `subdomain_brute` `param_fuzz` `httpscan` `leak_scan` `port_scan` `mysql_brute` `ping_probe` `wechat_check` `ssti_finder` `http_requester` `browser`（仅 GUI，QtWebEngine 内嵌浏览器，无 lib 纯函数） |
 | Misc | `translate` `key_simulate` `watermark` `zip_crack` `file_hex` `pomodoro` `lan_share` |

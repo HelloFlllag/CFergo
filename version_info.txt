@@ -1,0 +1,36 @@
+# UTF-8
+#
+# 28zenro 版本资源文件（PyInstaller version= 参数引用）
+# 用于给 exe 内嵌完整的版本信息，提升程序可信度、降低 SmartScreen 拦截概率。
+#
+# VSVersionInfo 结构说明见 PyInstaller 文档。
+# 注意：本文件必须以 UTF-8 保存；文件版本/产品版本必须为 4 段数字。
+
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=(1, 0, 1, 0),
+    prodvers=(1, 0, 1, 0),
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo(
+      [
+      StringTable(
+        u'080404B0',
+        [StringStruct(u'CompanyName', u'28zenro'),
+        StringStruct(u'FileDescription', u'28zenro - \u7f51\u7edc\u5b89\u5168\u5de5\u5177\u7bb1'),
+        StringStruct(u'FileVersion', u'1.0.1.0'),
+        StringStruct(u'InternalName', u'28zenro'),
+        StringStruct(u'LegalCopyright', u'Copyright (C) 2026 28zenro'),
+        StringStruct(u'OriginalFilename', u'28zenro.exe'),
+        StringStruct(u'ProductName', u'28zenro'),
+        StringStruct(u'ProductVersion', u'1.0.1.0')])
+      ]),
+    VarFileInfo([VarStruct(u'Translation', [2052, 1200])])
+  ]
+)
