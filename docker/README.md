@@ -77,6 +77,12 @@ compose 方式可通过环境变量覆盖：`PYTHON_IMAGE=... PIP_INDEX_URL=... 
 - **概览**：MCP 运行状态、接口地址、健康信息、重启 MCP 服务。
 - **API 密钥**：查看 / 自动生成 / 自定义 / 删除密钥池；至少保留一把密钥；
   变更后 MCP 子进程自动重启，新密钥立即生效、被删密钥立即失效。
+- **游客 / 临时密钥**：「API 密钥」页同时提供管理员约束策略（是否允许游客自助生成、
+  允许的工具组 / op 或一次性全部 `*`、最短 / 默认 / 最长有效期、默认 / 最大调用次数、
+  同时有效密钥上限）与临时密钥列表 / 签发 / 撤销 / 恢复 / 重置次数 / 删除。
+  游客可通过公开页面 `http://<主机>:8080/guest` 自助申请，页面按管理员策略限制
+  可选范围、生效时间、过期时间与调用次数；临时密钥增删改与策略修改**立即生效**
+  （无需重启 MCP 子进程），已签发密钥会同步受策略收紧约束。
 - **MCP 接口**：按工具组勾选启用 / 禁用（对应 `mcp_server.disabled_groups`），
   `cn_help` 恒启用；保存后自动重启 MCP。
 - **账号设置**：点击头像（窄屏为右上角头像）弹出居中表单：可自定义头像
@@ -111,7 +117,29 @@ curl -i http://<主机>:8000/__health
 # 带密钥（在 Web 后台「API 密钥」页复制，或看首次启动日志）
 curl -s http://<主机>:8000/__health \
   -H "Authorization: Bearer <密钥>"
+
+# 游客自助：查看管理员约束范围并申请临时密钥
+curl -s http://<主机>:8000/__guest/policy
+curl -s -X POST http://<主机>:8000/__guest/keys \
+  -H "Content-Type: application/json" \
+  -d '{"name":"demo","allowed_tools":["cn_codec"],"ttl_seconds":600,"max_calls":10}'
+
+# 用临时密钥调用 MCP；查询剩余次数 / 过期时间
+curl -s http://<主机>:8000/__guest/me -H "Authorization: Bearer <临时密钥>"
 ```
+
+临时密钥也可通过 Web 后台同源接口申请 / 管理（`http://<主机>:8080`）：
+
+- 公开：`GET /api/guest/policy`、`POST /api/guest/keys`、`GET /api/guest/me`
+  （与 MCP 端口的 `GET /__guest/policy`、`POST /__guest/keys`、`GET /__guest/me` 等价）；
+- 需要管理员登录会话：`/keys` 页的策略表单与临时密钥签发 / 撤销 / 删除按钮；
+- 管理员 Bearer 接口（MCP 端口）：`GET/POST /__admin/guest/keys`、
+  `POST /__admin/guest/keys/{id}/revoke|reset|delete`、
+  `GET/PUT /__admin/guest/policy`（临时密钥访问这些路由返回 403）。
+
+配置持久化在 `/data/CFergo/config.json`：管理员固定密钥 `mcp_server.auth_tokens`
+（全量权限、不限额）、管理员约束策略 `mcp_server.guest_policy`、
+临时密钥记录 `mcp_server.guest_keys`（调用次数由 MCP 服务跨进程加锁写回）。
 
 MCP 宿主（Cursor / Cherry Studio / 自研 Agent）选择 `streamable-http`，
 URL 填 `http://<主机>:8000/mcp`，请求头加 `Authorization: Bearer <密钥>`。

@@ -293,7 +293,7 @@ CLI 与 GUI 共用同一套 `lib` 纯函数与全局代理池配置（`config.js
 
 | 节 | 用途 |
 | --- | --- |
-| `mcp_server` | MCP 监听地址 / 端口、`auth_tokens` 密钥池、`disabled_groups` 禁用工具组 |
+| `mcp_server` | MCP 监听地址 / 端口、`auth_tokens` 管理员密钥池、`guest_policy` 游客策略、`guest_keys` 临时密钥、`disabled_groups` 禁用工具组 |
 | `webui` | Web 管理后台管理员密码摘要（PBKDF2）、`jwt_secret`、自定义头像 `avatar` |
 | `proxy_pool` | Web 工具代理池：优先协议、验证超时、缓存代理、免费代理源 |
 | `llm` | OpenAI 兼容大模型服务：`base_url`、`api_key`、对话 / 嵌入 / OCR / 多模态模型、超时、自定义请求头 |
@@ -372,12 +372,21 @@ CFergo/
 | `cn_filesensor` | FileSensor 封装（敏感文件探测） | 2 |
 
 - **HTTP 端点**：`/mcp`（streamable-http，Bearer 鉴权）、`/__health`（健康信息）、
-  `/__sessions`（活跃连接）、`/__traces`（调用轨迹只读端点，受 Bearer 鉴权保护）。
+  `/__sessions`（活跃连接）、`/__traces`（调用轨迹只读端点，受 Bearer 鉴权保护）；
+  游客自助端点 `GET /__guest/policy`、`POST /__guest/keys`、`GET /__guest/me`
+  （无需预置 Bearer）；管理员临时密钥管理端点 `/__admin/guest/*`（仅管理员 Bearer）。
 - **调用轨迹**：进程内 `call_tracker` 保留最近 2000 条调用（调用者 session / 客户端 / UA、
   工具、op、脱敏裁剪后的参数、成败与耗时），可通过 `cn_help(op="traces")`、
   `GET /__traces` 或 Web 后台「调用轨迹」页查询。
-- **鉴权**：密钥池在 `config.json` 的 `mcp_server.auth_tokens` 中维护；非回环监听且无密钥时拒绝启动。
-- 桌面端「MCP 服务」页可启动 / 停止 / 重启服务、查看状态与日志、活跃连接、调用轨迹与密钥池。
+- **鉴权**：管理员固定密钥池在 `config.json` 的 `mcp_server.auth_tokens` 中维护（全量权限、
+  不限额）；非回环监听且无管理员密钥时拒绝启动。
+- **游客 / 临时密钥**：管理员策略在 `mcp_server.guest_policy`（是否允许游客自助生成、
+  允许的工具组 / op 或 `*` 全部、TTL 区间、默认 / 最大调用次数、同时有效上限）；
+  游客可在 `POST /__guest/keys` 或 Web 后台 `/guest` 页面申请临时密钥，范围只能落在策略子集内；
+  临时密钥支持生效时间 `not_before`、过期时间 `expires_at`、细化工具范围 `allowed_tools`
+  与调用次数 `max_calls`（每次工具调用原子扣减，越权调用不扣次数）。
+- 桌面端「MCP 服务」页可启动 / 停止 / 重启服务、查看状态与日志、活跃连接、调用轨迹、
+  管理员密钥池与「临时密钥」管理（策略、签发、撤销 / 恢复、重置次数、删除）。
 
 ### 2. Web 管理后台
 
@@ -385,7 +394,7 @@ CFergo/
 | --- | --- |
 | 登录 | 管理员密码登录；勾选「记住我 30 天」签发 HS256 JWT Cookie（HttpOnly + SameSite=Lax），登出或改密后失效；连续 5 次密码错误锁定该 IP 30 秒 |
 | 概览 | MCP 运行状态、接口地址、健康信息、活跃连接、调用轨迹入口、重启 MCP 服务 |
-| API 密钥 | 查看 / 自动生成 / 自定义 / 删除密钥池；变更后 MCP 子进程自动重启 |
+| API 密钥 | 查看 / 自动生成 / 自定义 / 删除管理员密钥池；配置游客策略（允许范围 / TTL / 次数 / 上限）并管理临时密钥（签发 / 撤销 / 恢复 / 重置次数 / 删除）；游客可在公开页 `/guest` 自助申请 |
 | MCP 接口 | 按工具组勾选启用 / 禁用（`mcp_server.disabled_groups`），`cn_help` 恒启用；保存后自动重启 MCP |
 | 调用轨迹 | 对接 MCP `/__traces`：调用者汇总 + 调用明细（工具 / op / 参数 / 成败 / 耗时），支持筛选与 5 秒自动刷新 |
 | 账号弹窗 | 点击头像弹出居中表单：自定义头像（PNG / JPG / WebP / GIF，自动裁剪 256×256）+ 修改管理员密码（PBKDF2-SHA256 摘要与随机盐，不保存明文） |
@@ -397,8 +406,11 @@ CFergo/
 
 ## 六、密钥与配置说明
 
-- **MCP API 密钥**：`mcp_server.auth_tokens` 为明文密钥池（建议至少保留一把），
-  每个请求携带 `Authorization: Bearer <密钥>`；命中池中任意一把即可访问。
+- **MCP 管理员密钥**：`mcp_server.auth_tokens` 为明文密钥池（建议至少保留一把），
+  每个请求携带 `Authorization: Bearer <密钥>`；命中池中任意一把即拥有全量权限。
+- **游客 / 临时密钥**：`mcp_server.guest_keys` 保存临时密钥记录（含范围、生效 / 过期时间、
+  已用 / 最大次数、撤销状态），`mcp_server.guest_policy` 保存管理员约束策略；
+  临时密钥的权限取「密钥范围 ∩ 策略范围」，策略收紧与密钥撤销立即生效。
 - **Web 管理员密码**：仅保存 PBKDF2-SHA256 摘要 + 随机盐（600,000 次迭代），
   可通过 `CFERGO_UI_PASSWORD` 环境变量重置。
 - **记住我 JWT**：签名密钥持久化在 `webui.jwt_secret`；令牌包含 `sub` / `iat` / `exp` /

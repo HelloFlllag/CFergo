@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 APP_NAME = "CFergo"
@@ -210,6 +212,19 @@ DEFAULTS: dict = {
         # 按组禁用的 MCP 工具组名（cn_help 恒注册，写了也会被忽略）；
         # 服务端 build_app 注册时过滤，工具注册页可编辑。
         "disabled_groups": [],
+        # 游客 / 临时密钥：管理员约束范围（策略）与当前已签发的临时密钥。
+        # 固定密钥池 auth_tokens 仍为管理员密钥（全量权限、长期有效）。
+        "guest_policy": {
+            "enabled": True,
+            "allowed_tools": ["cn_help"],
+            "min_ttl_seconds": 60,
+            "default_ttl_seconds": 3600,
+            "max_ttl_seconds": 86400,
+            "default_max_calls": 100,
+            "max_calls": 1000,
+            "max_active_keys": 50,
+        },
+        "guest_keys": [],
     },
     # 目录扫描（独立页）：字典目录 / 并发 / 限速 / 自定义请求头。
     "dir_scan": {
@@ -283,6 +298,90 @@ def _deep_merge(base: dict, override: dict) -> dict:
         else:
             merged[key] = value
     return merged
+
+
+#: 进程内可重入锁：跨进程文件锁只负责进程间互斥，同进程多线程仍需 RLock。
+_CONFIG_LOCK = threading.RLock()
+
+
+def config_file() -> Path:
+    """返回当前用户的 config.json 路径（与 SettingsStore 默认路径一致）。"""
+    return _config_dir() / "config.json"
+
+
+@contextlib.contextmanager
+def config_lock(path: Path | None = None):
+    """对配置文件加跨进程 + 跨线程互斥锁。
+
+    MCP 服务进程与 Web 管理后台 / 桌面端会同时读写 config.json（例如游客密钥
+    调用次数由 MCP 写回、管理员同时在后台增删密钥），必须序列化“读-改-写”。
+    Windows 用 ``msvcrt.locking``，POSIX 用 ``fcntl.flock``；锁文件为
+    ``<config>.lock``，与配置文件同目录。
+    """
+    target = Path(path) if path is not None else config_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = target.with_name(target.name + ".lock")
+    with _CONFIG_LOCK:
+        fh = open(lock_path, "a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                fh.seek(0)
+                fh.write(b"\0")
+                fh.flush()
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield target
+            finally:
+                if os.name == "nt":
+                    import msvcrt
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        finally:
+            fh.close()
+
+
+def update_config(mutator, path: Path | None = None):
+    """在跨进程锁内对原始 config.json 做只读-修改-写回。
+
+    ``mutator(raw: dict)`` 原地修改 ``raw``，返回值原样透传。与
+    :class:`SettingsStore` 不同，这里**不合并默认值**、只保留磁盘上已有键，
+    避免不同进程用旧快照互相覆盖（例如 MCP 写回调用次数时冲掉管理员刚新增的密钥）。
+    文件缺失 / 损坏时按空对象起步；写入采用同目录临时文件 + ``os.replace`` 原子替换。
+    """
+    target = Path(path) if path is not None else config_file()
+    with config_lock(target):
+        raw: dict = {}
+        try:
+            with open(target, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                raw = loaded
+        except (OSError, json.JSONDecodeError, ValueError):
+            raw = {}
+        result = mutator(raw)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(
+            dir=str(target.parent), prefix=".config-", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(raw, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, target)
+        except OSError:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        return result
 
 
 class SettingsStore:

@@ -21,6 +21,7 @@ from mcp.types import ToolAnnotations
 from . import __version__
 from .bootstrap import log, settings
 from .contract import Ctx, Group, run_op
+from .envelope import mask_params
 from .ops import GROUPS
 
 
@@ -126,6 +127,83 @@ def _collect_caller(mcp_ctx: Context | None) -> dict[str, str]:
         "client_name": client_name,
         "client_version": client_version,
         "request_id": request_id,
+        "key_type": http_ctx.get("key_type", ""),
+        "key_id": http_ctx.get("key_id", ""),
+        "key_name": http_ctx.get("key_name", ""),
+    }
+
+
+def _local_identity() -> dict[str, Any]:
+    return {"type": "local", "key_id": "", "name": "local",
+            "allowed_tools": ["*"], "max_calls": 0, "used_calls": 0,
+            "remaining_calls": None}
+
+
+def _request_from_ctx(mcp_ctx: Context | None):
+    try:
+        return getattr(mcp_ctx.request_context, "request", None)
+    except Exception:  # noqa: BLE001 - stdio 或取不到请求上下文
+        return None
+
+
+def _resolve_call_identity(mcp_ctx: Context | None, tool: str,
+                           op: str) -> dict[str, Any]:
+    """解析本次工具调用的身份（管理员 / 游客临时密钥 / 本地开放）。
+
+    游客临时密钥在工具分发层做最终鉴权并原子扣减一次调用配额；
+    管理密钥不扣次数；stdio 模式为本地全量权限。
+    """
+    from . import guest, session_tracker
+    from .auth import bearer_from_headers
+    try:
+        transport = session_tracker.current_transport()
+    except Exception:  # noqa: BLE001
+        transport = "stdio"
+    request = _request_from_ctx(mcp_ctx)
+    if transport != "streamable-http" and request is None:
+        return {"ok": True, "identity": _local_identity()}
+    token = ""
+    if request is not None:
+        token = bearer_from_headers(getattr(request, "headers", None)) or ""
+    if not token:
+        # 管理员密钥池为空时与旧版一致：不鉴权放行
+        if not guest.read_admin_tokens():
+            identity = _local_identity()
+            identity["type"] = "open"
+            identity["name"] = ""
+            return {"ok": True, "identity": identity}
+        return {"ok": False, "code": "unauthorized",
+                "message": "缺少 Authorization: Bearer <密钥>（管理员密钥或有效的临时密钥）",
+                "http_status": 401}
+    return guest.authorize_call(token, tool, op)
+
+
+def _identity_fields(identity: dict[str, Any] | None) -> dict[str, str]:
+    info = identity if isinstance(identity, dict) else {}
+    return {
+        "key_type": str(info.get("type") or ""),
+        "key_id": str(info.get("key_id") or ""),
+        "key_name": str(info.get("name") or ""),
+    }
+
+
+def _auth_denied_envelope(tool: str, op: str, result: dict[str, Any],
+                          params: Any = None) -> dict[str, Any]:
+    return {
+        "ok": False,
+        "tool": tool,
+        "op": op or "?",
+        "error": {
+            "code": str(result.get("code") or "unauthorized"),
+            "message": str(result.get("message") or "鉴权失败"),
+            "retryable": False,
+        },
+        "meta": {
+            "module": "cfergo_mcp.auth",
+            "risk": "safe",
+            "elapsed_ms": 0.0,
+            "params": mask_params(params if isinstance(params, dict) else {}),
+        },
     }
 
 
@@ -176,6 +254,16 @@ def _make_tool(group: Group):
             caller = _collect_caller(mcp_ctx)
         except Exception:  # noqa: BLE001 - 轨迹采集失败不能影响工具
             caller = {}
+        auth_result = _resolve_call_identity(mcp_ctx, group.name, str(op or ""))
+        if not auth_result.get("ok"):
+            denied = _auth_denied_envelope(group.name, str(op or ""),
+                                           auth_result, params)
+            _record_trace(group, str(op or ""), denied, caller, raw_params=params,
+                          error_code=str(auth_result.get("code") or "unauthorized"))
+            return denied
+        identity = auth_result.get("identity") or _local_identity()
+        if isinstance(identity, dict):
+            caller.update(_identity_fields(identity))
         stop = threading.Event()
         progress_cb = None
         if mcp_ctx is not None:
@@ -198,7 +286,7 @@ def _make_tool(group: Group):
                     pass
 
         ctx = Ctx(settings=settings(), prefix=f"{group.name}/{op} ",
-                  stop=stop, progress_cb=progress_cb)
+                  stop=stop, progress_cb=progress_cb, identity=identity)
 
         def _run() -> dict[str, Any]:
             return run_op(group, op, params, ctx)
@@ -281,10 +369,12 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
     _register_resources(app)
     if track_sessions:
         from .auth import BearerAuthMiddleware
+        from . import guest as guest_module
         from .health import mount as mount_health
         from .session_tracker import SessionTrackingMiddleware, mount
         mount(app)  # 注册 /__sessions 只读状态路由
         mount_health(app)  # 注册 /__health 健康检查路由
+        guest_module.mount(app)  # 注册 /__guest/* 与 /__admin/guest/* 路由
         from . import call_tracker
         call_tracker.mount(app)  # 注册 /__traces 调用轨迹只读端点
         # 包裹 streamable_http_app：让 FastMCP 构造出的 Starlette app 在
@@ -295,7 +385,8 @@ def build_app(host: str = "127.0.0.1", port: int = 8000,
             inner = _original()
             auth = BearerAuthMiddleware(inner)
             if auth.enabled:
-                log(f"HTTP 鉴权已启用（密钥池 {auth.count} 把，命中任意一把即可）")
+                log(f"HTTP 鉴权已启用（管理员密钥 {auth.count} 把 + 临时密钥，"
+                    "命中管理员密钥或有效临时密钥才放行）")
             else:
                 log("[warn] 密钥池为空，HTTP 服务当前无鉴权（仅建议本地回环使用）")
             # Authenticate before recording request metadata. Otherwise an

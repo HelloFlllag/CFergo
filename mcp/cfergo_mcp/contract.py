@@ -409,6 +409,8 @@ class Ctx:
     prefix: str = ""
     #: 可选的协议级进度回调（由 MCP 层注入）；纯测试 / CLI 场景为 None。
     progress_cb: Callable[..., None] | None = None
+    #: 当前调用者身份（MCP HTTP 层鉴权后注入：管理员 / 游客临时密钥 / 本地）。
+    identity: dict[str, Any] | None = None
 
     def log(self, message: str) -> None:
         log(f"{self.prefix}{message}")

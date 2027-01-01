@@ -2,7 +2,7 @@
 
 > 本文件由 `python mcp/server.py --gen-docs` 从 `cfergo_mcp/ops/*.py` 的 op 声明自动生成。**改契约请改代码，不要手改本文。**
 
-工具组 17 个，op 合计 291 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
+工具组 17 个，op 合计 292 个。所有 op 均直接复用 `D:\Code\pythonCode\CTFcrypto\lib` 下的纯逻辑函数，行为与 `python cli.py <tool> --json` 一致。
 
 ## 1. 调用约定
 
@@ -141,7 +141,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 
 ### cn_help —— 元工具：发现 / 契约 / 自检
 
-工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）、traces（调用者调用轨迹查询）。
+工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、sessions（活跃连接查询）、health（服务健康状态）、traces（调用者调用轨迹查询）、whoami（当前密钥身份与配额）。
 
 > 任何不确定 op 名或参数时，先调 cn_help(op="list")，再 cn_help(op="help")。
 
@@ -155,6 +155,7 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 | `sessions` | — | dict：{transport, count, sessions: [...]} | `safe` |
 | `health` | — | dict：{ok, service, version, transport, tool_count, op_count, ...} | `safe` |
 | `traces` | `limit`, `session_id`, `tool`, `op`, `ok`, `since_seq`, `offset`, `with_params` | dict：{transport, total, returned, offset, limit, latest_seq, next_offset, traces: [...], callers: [...]} | `safe` |
+| `whoami` | — | dict：{type, key_id, name, allowed_tools, max_calls, used_calls, remaining_calls, expires_at} | `safe` |
 
 <details><summary>参数详情</summary>
 
@@ -205,6 +206,11 @@ lib 函数签名里的 `log` / `progress` / `stop` 由分发器自动注入，�
 - `offset`，默认 `0`，`int`，范围 0~+∞：跳过最近多少条（分页）
 - `with_params`，默认 `True`，`bool`：是否返回参数摘要（已脱敏）
 - 返回：dict：{transport, total, returned, offset, limit, latest_seq, next_offset, traces: [...], callers: [...]}
+
+**`whoami`**（cn_help）—— 查看当前调用者身份：管理员密钥 / 游客临时密钥 / 本地模式，以及允许的工具范围、调用次数与过期时间（游客密钥适用）。
+
+- 无参数
+- 返回：dict：{type, key_id, name, allowed_tools, max_calls, used_calls, remaining_calls, expires_at}
 
 </details>
 

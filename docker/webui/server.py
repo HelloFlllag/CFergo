@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import hmac
 import html
@@ -77,6 +78,7 @@ import uvicorn  # noqa: E402
 
 from app.store import SettingsStore  # noqa: E402
 from cfergo_mcp import __version__ as MCP_VERSION  # noqa: E402
+from cfergo_mcp import guest as guest_mod  # noqa: E402
 from cfergo_mcp.auth import generate_token, normalize_pool  # noqa: E402
 from cfergo_mcp.bootstrap import ALWAYS_ON_GROUPS, log  # noqa: E402
 from cfergo_mcp.ops import GROUPS, IMPORT_ERRORS, total_ops  # noqa: E402
@@ -128,10 +130,16 @@ _store_lock = threading.RLock()
 def _update_store(mutator):
     """读取最新配置 → 执行 mutator(store) → 落盘，返回 mutator 的返回值。"""
     with _store_lock:
-        store = SettingsStore(None)
-        result = mutator(store)
-        store.save()
-        return result
+        try:
+            from app.store import config_lock
+            lock_cm = config_lock()
+        except Exception:  # noqa: BLE001 - 旧版本无跨进程锁时降级为进程内锁
+            lock_cm = contextlib.nullcontext()
+        with lock_cm:
+            store = SettingsStore(None)
+            result = mutator(store)
+            store.save()
+            return result
 
 
 def read_tokens() -> list[str]:
@@ -861,6 +869,7 @@ def login_page(msg: str | None = None, level: str = "ok", username: str = "") ->
       <button class="btn primary block" type="submit">登录</button>
     </form>
     <p class="login-hint">初始密码已打印在容器日志中：<code>docker logs &lt;容器名&gt;</code></p>
+    <p class="login-hint">游客需要临时密钥？<a href="/guest">前往申请</a>（范围与次数由管理员策略约束）</p>
   </div>
 </div>
 </body>
@@ -1075,14 +1084,182 @@ async def mcp_restart(request: Request) -> Response:
 
 
 # ---------------------------------------------------------------------------
-# 页面：API 密钥
+# 页面：API 密钥（管理员固定密钥 + 游客 / 临时密钥）
 # ---------------------------------------------------------------------------
+_GUEST_STATUS = {
+    "active": ("有效", "risk-safe"),
+    "key_revoked": ("已撤销", "risk-intrusive"),
+    "key_not_yet_valid": ("未生效", "risk-write"),
+    "key_expired": ("已过期", "risk-write"),
+    "quota_exceeded": ("次数耗尽", "risk-write"),
+}
+
+
+def _scope_text(specs) -> str:
+    items = list(specs or [])
+    if not items:
+        return "—"
+    if guest_mod.ALL_TOOLS in items:
+        text = "*（管理员允许的全部工具）"
+    else:
+        text = ", ".join(str(item) for item in items)
+    return f'<code>{esc(text)}</code>'
+
+
+def _guest_policy_form(policy: dict) -> str:
+    group_names = [g.name for g in GROUPS]
+    allow_all = guest_mod.ALL_TOOLS in policy["allowed_tools"]
+    selected = set(policy["allowed_tools"])
+    extra_ops = [spec for spec in policy["allowed_tools"] if "/" in spec]
+    boxes = []
+    for name in group_names:
+        checked = " checked" if (allow_all or name in selected) else ""
+        boxes.append(
+            f'<label class="check-chip"><input type="checkbox" name="groups" '
+            f'value="{esc(name)}"{checked}>{esc(name)}</label>'
+        )
+    return f"""
+<section class="card">
+  <h2>游客 / 临时密钥策略（管理员约束范围）</h2>
+  <p class="muted">游客自助生成的密钥、管理员签发的临时密钥都受此策略约束：
+  工具范围取「密钥自身范围 ∩ 本策略范围」，有效期、调用次数等参数会被裁剪进下方区间。
+  策略修改**立即生效**（无需重启 MCP），并会同步约束已有临时密钥。</p>
+  <form method="post" action="/keys/guest-policy" class="form">
+    <label class="check-chip wide">
+      <input type="checkbox" name="enabled" value="1"{" checked" if policy["enabled"] else ""}>
+      允许游客自助生成密钥（POST /__guest/keys 或 <a href="/guest" target="_blank" rel="noopener">/guest</a> 页面）
+    </label>
+    <div>
+      <div class="muted small-text" style="margin-bottom:6px">允许的工具范围（不勾选任何组且未填细化 op 时不允许保存）</div>
+      <label class="check-chip wide">
+        <input type="checkbox" name="allow_all" value="1"{" checked" if allow_all else ""}>
+        <b>全部工具 *</b>（一次性允许全部：密钥可调用所有已启用的 MCP 工具）
+      </label>
+      <div class="check-grid">{"".join(boxes)}</div>
+      <input type="text" name="extra_ops" value="{esc(', '.join(extra_ops))}"
+             placeholder="细化到 op（可选，逗号分隔，如 cn_codec/base64_encrypt）">
+    </div>
+    <div class="form-grid">
+      <label>最短有效期（秒）
+        <input type="number" name="min_ttl_seconds" min="1" value="{int(policy['min_ttl_seconds'])}">
+      </label>
+      <label>默认有效期（秒）
+        <input type="number" name="default_ttl_seconds" min="1" value="{int(policy['default_ttl_seconds'])}">
+      </label>
+      <label>最长有效期（秒）
+        <input type="number" name="max_ttl_seconds" min="1" value="{int(policy['max_ttl_seconds'])}">
+      </label>
+      <label>默认调用次数
+        <input type="number" name="default_max_calls" min="1" value="{int(policy['default_max_calls'])}">
+      </label>
+      <label>最大调用次数
+        <input type="number" name="max_calls" min="1" value="{int(policy['max_calls'])}">
+      </label>
+      <label>同时有效密钥上限
+        <input type="number" name="max_active_keys" min="1" value="{int(policy['max_active_keys'])}">
+      </label>
+    </div>
+    <div class="form-row">
+      <button class="btn primary" type="submit">保存策略</button>
+    </div>
+  </form>
+</section>"""
+
+
+def _guest_keys_section(policy: dict, keys: list[dict],
+                        active_count: int = 0) -> str:
+    rows = []
+    for index, item in enumerate(keys):
+        label, badge = _GUEST_STATUS.get(
+            str(item.get("status") or ""),
+            (str(item.get("status") or "未知"), "risk-write"))
+        token = str(item.get("token") or "")
+        masked = (token[:6] + "…" + token[-4:]) if len(token) > 12 else "…"
+        revoked = bool(item.get("revoked"))
+        toggle_text = "恢复" if revoked else "撤销"
+        toggle_value = "0" if revoked else "1"
+        rows.append(f"""<tr>
+  <td class="idx">{index + 1}</td>
+  <td>{esc(item.get('name') or '—')}<br><span class="muted small-text">{esc(item.get('id') or '')} · {esc(item.get('created_via') or '')}</span></td>
+  <td><code class="token" data-token="{esc(token)}" title="点击复制">{esc(masked)}</code>
+      <button class="btn small ghost" type="button" data-copy="{esc(token)}">复制</button></td>
+  <td>{_scope_text(item.get('allowed_tools'))}</td>
+  <td class="small-text">{esc(fmt_time(item.get('not_before')))}<br>→ {esc(fmt_time(item.get('expires_at')))}</td>
+  <td>{int(item.get('used_calls') or 0)} / {int(item.get('max_calls') or 0)}</td>
+  <td><span class="badge {badge}">{esc(label)}</span></td>
+  <td class="actions">
+    <form method="post" action="/keys/guest/revoke" class="inline">
+      <input type="hidden" name="key_id" value="{esc(item.get('id') or '')}">
+      <input type="hidden" name="revoked" value="{toggle_value}">
+      <button class="btn small" type="submit">{toggle_text}</button>
+    </form>
+    <form method="post" action="/keys/guest/reset" class="inline" data-confirm="确定把该密钥的已用次数清零？">
+      <input type="hidden" name="key_id" value="{esc(item.get('id') or '')}">
+      <button class="btn small ghost" type="submit">重置次数</button>
+    </form>
+    <form method="post" action="/keys/guest/delete" class="inline" data-confirm="确定删除这条临时密钥？使用它的客户端将立即无法访问 MCP。">
+      <input type="hidden" name="key_id" value="{esc(item.get('id') or '')}">
+      <button class="btn small danger" type="submit">删除</button>
+    </form>
+  </td>
+</tr>""")
+    if not rows:
+        rows.append('<tr><td colspan="8" class="empty">暂无游客 / 临时密钥</td></tr>')
+    default_ttl = int(policy["default_ttl_seconds"])
+    default_calls = int(policy["default_max_calls"])
+    return f"""
+<section class="card">
+  <h2>游客 / 临时密钥（{len(keys)} 把 · 当前生效 {active_count}）</h2>
+  <p class="muted">临时密钥可在管理员约束范围内细化到工具组或具体 op，可设置生效时间、过期时间与调用次数上限。
+  每次工具调用只扣减「有效调用」次数（被拒绝的越权调用不扣）。临时密钥的增删改**立即生效**（无需重启 MCP）。</p>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th style="width:42px">#</th><th>名称 / ID</th><th>密钥</th><th>允许工具</th>
+    <th style="width:150px">生效 → 过期</th><th style="width:80px">调用</th><th style="width:86px">状态</th><th style="width:230px">操作</th></tr></thead>
+    <tbody>{"".join(rows)}</tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>管理员签发临时密钥</h2>
+  <form method="post" action="/keys/guest/add" class="form">
+    <div class="form-grid">
+      <label>名称
+        <input type="text" name="name" placeholder="如：给小明演示用" maxlength="64">
+      </label>
+      <label>允许工具（留空或 * = 策略允许的全部；也可写 cn_codec 或 cn_codec/base64_encrypt）
+        <input type="text" name="allowed_tools" placeholder="留空 = 继承管理员策略范围" autocomplete="off" spellcheck="false">
+      </label>
+      <label>有效期（秒，默认 {default_ttl}，最大 {int(policy['max_ttl_seconds'])}）
+        <input type="number" name="ttl_seconds" min="1" value="{default_ttl}">
+      </label>
+      <label>最大调用次数（默认 {default_calls}，最大 {int(policy['max_calls'])}）
+        <input type="number" name="max_calls" min="1" value="{default_calls}">
+      </label>
+      <label>延迟生效（秒，默认 0 = 立即生效）
+        <input type="number" name="starts_in_seconds" min="0" value="0">
+      </label>
+      <label>备注
+        <input type="text" name="note" maxlength="200" placeholder="可选">
+      </label>
+    </div>
+    <div class="form-row">
+      <button class="btn primary" type="submit">签发临时密钥</button>
+    </div>
+  </form>
+</section>"""
+
+
 async def keys_page(request: Request) -> Response:
     user = require_user(request)
     if isinstance(user, RedirectResponse):
         return user
     msg, level = get_msg(request)
     tokens = await run_in_threadpool(read_tokens)
+    policy = await run_in_threadpool(guest_mod.read_policy)
+    guest_keys = await run_in_threadpool(
+        guest_mod.list_guest_keys, include_tokens=True)
     rows = "".join(
         f"""<tr>
   <td class="idx">{i + 1}</td>
@@ -1100,10 +1277,16 @@ async def keys_page(request: Request) -> Response:
     if not rows:
         rows = '<tr><td colspan="3" class="empty">密钥池为空</td></tr>'
 
+    active_count = len([k for k in guest_keys
+                        if not k.get("revoked") and k.get("status") != "key_expired"])
+    guest_section = _guest_keys_section(policy, guest_keys, active_count)
+    policy_section = _guest_policy_form(policy)
     body = f"""
 <section class="card">
-  <h2>密钥池（{len(tokens)} 把）</h2>
-  <p class="muted">MCP HTTP 服务对所有请求校验 <code>Authorization: Bearer &lt;密钥&gt;</code>，命中池中任意一把即可访问。新增或删除后 MCP 服务会自动重启生效。</p>
+  <h2>管理员密钥池（{len(tokens)} 把）</h2>
+  <p class="muted">管理员固定密钥拥有全部工具的访问权限，长期有效（不限额）。
+  MCP HTTP 服务对所有请求校验 <code>Authorization: Bearer &lt;密钥&gt;</code>，命中管理员密钥池或有效的临时密钥即可访问。
+  管理员密钥的新增 / 删除由 Web 后台写入配置后自动重启 MCP 生效。</p>
   <table class="table">
     <thead><tr><th style="width:48px">#</th><th>密钥</th><th style="width:170px">操作</th></tr></thead>
     <tbody>{rows}</tbody>
@@ -1111,18 +1294,26 @@ async def keys_page(request: Request) -> Response:
 </section>
 
 <section class="card">
-  <h2>添加密钥</h2>
+  <h2>添加管理员密钥</h2>
   <form method="post" action="/keys/add" class="form-row">
     <input name="token" placeholder="留空则自动生成 32 字节随机密钥" autocomplete="off" spellcheck="false">
     <button class="btn primary" type="submit">添加密钥</button>
   </form>
-  <p class="muted small-text">也可以填入自定义字符串（建议至少 16 位随机字符）。至少保留一把密钥，否则 MCP 在非回环地址上会拒绝启动。</p>
+  <p class="muted small-text">也可以填入自定义字符串（建议至少 16 位随机字符）。至少保留一把管理员密钥，否则 MCP 在非回环地址上会拒绝启动。</p>
 </section>
+
+{policy_section}
+
+{guest_section}
 
 <section class="card">
   <h2>使用方式</h2>
   <pre class="code">Authorization: Bearer &lt;密钥&gt;</pre>
-  <p class="muted small-text">密钥以明文保存在容器持久化目录 <code>/data/CFergo/config.json</code> 的 <code>mcp_server.auth_tokens</code> 中。</p>
+  <p class="muted small-text">管理员密钥保存在 <code>mcp_server.auth_tokens</code>；临时密钥保存在
+  <code>mcp_server.guest_keys</code>；策略保存在 <code>mcp_server.guest_policy</code>（容器内
+  <code>/data/CFergo/config.json</code>）。游客自助申请入口：
+  <a href="/guest" target="_blank" rel="noopener">/guest</a>（或直接调用
+  <code>POST /__guest/keys</code>、<code>GET /__guest/policy</code>、<code>GET /__guest/me</code>）。</p>
 </section>
 """
     return HTMLResponse(layout("API 密钥", "keys", user, body, msg, level))
@@ -1175,6 +1366,107 @@ async def keys_delete(request: Request) -> Response:
         return redirect("/keys", info, "error")
     await run_in_threadpool(supervisor.restart)
     return redirect("/keys", "已删除密钥并重启 MCP 服务")
+
+
+def _form_int(form: dict[str, str], key: str, default: int | None = None) -> int | None:
+    raw = (form.get(key) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(float(raw))
+    except ValueError:
+        return default
+
+
+async def keys_guest_policy(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    multi = await read_form_multi(request)
+    form = {key: values[-1] for key, values in multi.items()}
+    groups = multi.get("groups", [])
+    extra = form.get("extra_ops") or ""
+    allow_all = form.get("allow_all") == "1"
+    specs = [guest_mod.ALL_TOOLS] if allow_all else (
+        list(groups) + guest_mod.split_items(extra))
+    patch = {
+        "enabled": form.get("enabled") == "1",
+        "allowed_tools": specs,
+        "min_ttl_seconds": _form_int(form, "min_ttl_seconds"),
+        "default_ttl_seconds": _form_int(form, "default_ttl_seconds"),
+        "max_ttl_seconds": _form_int(form, "max_ttl_seconds"),
+        "default_max_calls": _form_int(form, "default_max_calls"),
+        "max_calls": _form_int(form, "max_calls"),
+        "max_active_keys": _form_int(form, "max_active_keys"),
+    }
+    patch = {key: value for key, value in patch.items() if value is not None}
+    try:
+        await run_in_threadpool(guest_mod.save_policy, patch)
+    except guest_mod.GuestKeyError as exc:
+        return redirect("/keys", exc.message, "error")
+    return redirect("/keys", "游客策略已保存（立即生效，无需重启 MCP）")
+
+
+async def keys_guest_add(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    form = await read_form(request)
+    body = {
+        "name": form.get("name") or "",
+        "allowed_tools": form.get("allowed_tools") or None,
+        "ttl_seconds": form.get("ttl_seconds") or None,
+        "max_calls": form.get("max_calls") or None,
+        "starts_in_seconds": form.get("starts_in_seconds") or None,
+        "note": form.get("note") or "",
+    }
+    try:
+        result = await run_in_threadpool(
+            guest_mod.create_guest_key_request, body, created_via="admin")
+    except guest_mod.GuestKeyError as exc:
+        return redirect("/keys", exc.message, "error")
+    token = result["token"]
+    return redirect("/keys", f"已签发临时密钥（{result['key']['id']}），密钥：{token}")
+
+
+async def keys_guest_revoke(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    form = await read_form(request)
+    key_id = (form.get("key_id") or "").strip()
+    revoked = (form.get("revoked") or "1") != "0"
+    try:
+        await run_in_threadpool(guest_mod.set_guest_key_revoked, key_id, revoked)
+    except guest_mod.GuestKeyError as exc:
+        return redirect("/keys", exc.message, "error")
+    return redirect("/keys", "已撤销该临时密钥" if revoked else "已恢复该临时密钥")
+
+
+async def keys_guest_delete(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    form = await read_form(request)
+    key_id = (form.get("key_id") or "").strip()
+    try:
+        await run_in_threadpool(guest_mod.delete_guest_key, key_id)
+    except guest_mod.GuestKeyError as exc:
+        return redirect("/keys", exc.message, "error")
+    return redirect("/keys", "已删除该临时密钥")
+
+
+async def keys_guest_reset(request: Request) -> Response:
+    user = require_user(request)
+    if isinstance(user, RedirectResponse):
+        return user
+    form = await read_form(request)
+    key_id = (form.get("key_id") or "").strip()
+    try:
+        await run_in_threadpool(guest_mod.reset_guest_key_usage, key_id)
+    except guest_mod.GuestKeyError as exc:
+        return redirect("/keys", exc.message, "error")
+    return redirect("/keys", "已重置该临时密钥的调用次数")
 
 
 # ---------------------------------------------------------------------------
@@ -1562,6 +1854,202 @@ async def security_page_removed(request: Request) -> Response:
 
 
 # ---------------------------------------------------------------------------
+# 游客自助：申请临时密钥（公开页面 + 公共 JSON API）
+# ---------------------------------------------------------------------------
+def _guest_page_html(request: Request, policy: dict, *,
+                     form: dict[str, str] | None = None,
+                     created: dict | None = None,
+                     error: str = "") -> str:
+    host = _public_host(request)
+    form = form or {}
+    flash = _flash(error, "error") if error else ""
+    mcp_url = f"http://{host}:{MCP_PORT}/mcp"
+    allowed = list(policy["allowed_tools"])
+    allow_all_policy = guest_mod.ALL_TOOLS in allowed
+    selectable = [g.name for g in GROUPS] if allow_all_policy else [
+        spec for spec in allowed if "/" not in spec]
+    extra_policy_ops = [spec for spec in allowed if "/" in spec]
+    selected_groups = set(form.get("groups") or [])
+    if isinstance(form.get("groups"), str):
+        selected_groups = {form["groups"]}
+    boxes = "".join(
+        f'<label class="check-chip"><input type="checkbox" name="groups" '
+        f'value="{esc(name)}"'
+        f'{" checked" if name in selected_groups else ""}>{esc(name)}</label>'
+        for name in selectable
+    )
+    extra_value = form.get("extra_ops") or ""
+    default_ttl = int(policy["default_ttl_seconds"])
+    default_calls = int(policy["default_max_calls"])
+    scope_text = ("全部工具（管理员允许的全部）" if allow_all_policy
+                  else ", ".join(allowed))
+    summary = f"""
+  <div class="kv"><span>服务地址</span><code>{esc(mcp_url)}</code></div>
+  <div class="kv"><span>允许的工具</span><code>{esc(scope_text)}</code></div>
+  <div class="kv"><span>有效期范围</span><b>{int(policy['min_ttl_seconds'])}–{int(policy['max_ttl_seconds'])} 秒（默认 {default_ttl} 秒）</b></div>
+  <div class="kv"><span>调用次数</span><b>1–{int(policy['max_calls'])} 次（默认 {default_calls} 次）</b></div>
+  <div class="kv"><span>当前有效密钥</span><b>{guest_mod.active_key_count()} / {int(policy['max_active_keys'])}</b></div>
+"""
+    if created:
+        token = str(created.get("token") or "")
+        key = created.get("key") or {}
+        scope = key.get("allowed_tools") or []
+        result_html = f"""
+<section class="card">
+  <h2>密钥已签发</h2>
+  <p class="muted">密钥明文仅在此刻返回一次，请立即保存；遗失后只能重新申请。</p>
+  <div class="form-row">
+    <code class="token" data-token="{esc(token)}">{esc(token)}</code>
+    <button class="btn small" type="button" data-copy="{esc(token)}">复制</button>
+  </div>
+  <div class="kv"><span>密钥 ID</span><code>{esc(key.get('id') or '')}</code></div>
+  <div class="kv"><span>允许工具</span>{_scope_text(scope)}</div>
+  <div class="kv"><span>生效时间</span><b>{esc(fmt_time(key.get('not_before')))}</b></div>
+  <div class="kv"><span>过期时间</span><b>{esc(fmt_time(key.get('expires_at')))}</b></div>
+  <div class="kv"><span>调用次数</span><b>0 / {int(key.get('max_calls') or 0)}</b></div>
+  <h3>调用方式</h3>
+  <pre class="code">Authorization: Bearer {esc(token)}</pre>
+  <p class="muted small-text">MCP 端点：<code>{esc(mcp_url)}</code>；查询剩余次数 / 过期时间：
+  <code>GET http://{esc(host)}:{MCP_PORT}/__guest/me</code>（携带同一 Authorization 头）。</p>
+  <p><a class="btn primary" href="/guest">再申请一把</a></p>
+</section>"""
+    elif not policy["enabled"]:
+        result_html = """
+<section class="card">
+  <h2>暂未开放</h2>
+  <p class="muted">管理员当前未开放游客自助生成密钥。请联系管理员，或使用管理员签发的密钥。</p>
+</section>"""
+    else:
+        result_html = f"""
+<section class="card">
+  <h2>申请临时密钥</h2>
+  <form method="post" action="/guest/create" class="form">
+    <label>名称（可选）
+      <input type="text" name="name" maxlength="64" placeholder="方便自己区分用途"
+             value="{esc(form.get('name') or '')}">
+    </label>
+    <div>
+      <div class="muted small-text" style="margin-bottom:6px">
+        允许的工具（只勾选你需要的；<b>不勾选 = 继承管理员允许的全部</b>；超出管理员范围会被拒绝）
+      </div>
+      <label class="check-chip wide">
+        <input type="checkbox" name="allow_all" value="1">
+        全部（管理员允许范围内）
+      </label>
+      <div class="check-grid">{boxes}</div>
+      <input type="text" name="extra_ops" value="{esc(extra_value)}"
+             placeholder="细化到 op（可选，逗号分隔，如 cn_codec/base64_encrypt）"
+             autocomplete="off" spellcheck="false">
+    </div>
+    <div class="form-grid">
+      <label>有效期（秒，{int(policy['min_ttl_seconds'])}–{int(policy['max_ttl_seconds'])}）
+        <input type="number" name="ttl_seconds" min="{int(policy['min_ttl_seconds'])}"
+               max="{int(policy['max_ttl_seconds'])}"
+               value="{esc(form.get('ttl_seconds') or str(default_ttl))}">
+      </label>
+      <label>最大调用次数（1–{int(policy['max_calls'])}）
+        <input type="number" name="max_calls" min="1" max="{int(policy['max_calls'])}"
+               value="{esc(form.get('max_calls') or str(default_calls))}">
+      </label>
+      <label>延迟生效（秒，0 = 立即）
+        <input type="number" name="starts_in_seconds" min="0"
+               value="{esc(form.get('starts_in_seconds') or '0')}">
+      </label>
+    </div>
+    <div class="form-row">
+      <button class="btn primary" type="submit">生成我的临时密钥</button>
+    </div>
+  </form>
+  <p class="muted small-text">也可以用 JSON API：<code>POST /api/guest/keys</code>（或 MCP 端口
+  <code>POST /__guest/keys</code>），字段：name / allowed_tools / ttl_seconds /
+  starts_in_seconds / max_calls。策略与剩余名额见 <code>GET /api/guest/policy</code>。</p>
+</section>"""
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>申请临时密钥 · CFergo MCP</title>
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body class="login-body guest-body">
+<div class="guest-wrap">
+  <div class="login-card guest-card">
+    <div class="login-logo">C</div>
+    <h1>申请临时 MCP 密钥</h1>
+    <p class="muted">CFergo MCP 服务 · 游客 / 临时密钥自助申请</p>
+    {flash}
+    {result_html}
+    <section class="card">
+      <h2>当前管理员约束</h2>
+      {summary}
+    </section>
+  </div>
+</div>
+<script src="/static/admin.js"></script>
+</body>
+</html>"""
+
+
+async def guest_page(request: Request) -> Response:
+    policy = await run_in_threadpool(guest_mod.read_policy)
+    return HTMLResponse(_guest_page_html(request, policy))
+
+
+async def guest_create(request: Request) -> Response:
+    policy = await run_in_threadpool(guest_mod.read_policy)
+    multi = await read_form_multi(request)
+    form = {key: values[-1] for key, values in multi.items()}
+    groups = multi.get("groups", [])
+    allow_all = form.get("allow_all") == "1"
+    extra = form.get("extra_ops") or ""
+    specs = [guest_mod.ALL_TOOLS] if allow_all else (
+        list(groups) + guest_mod.split_items(extra))
+    body = {
+        "name": form.get("name") or "",
+        "allowed_tools": specs or None,
+        "ttl_seconds": form.get("ttl_seconds") or None,
+        "max_calls": form.get("max_calls") or None,
+        "starts_in_seconds": form.get("starts_in_seconds") or None,
+    }
+    status, payload = await run_in_threadpool(guest_mod.handle_guest_create, body)
+    if status == 201:
+        return HTMLResponse(_guest_page_html(request, policy, created=payload))
+    return HTMLResponse(
+        _guest_page_html(request, policy, form=form,
+                         error=str(payload.get("message") or "申请失败")),
+        status_code=status)
+
+
+async def api_guest_policy(request: Request) -> Response:
+    payload = await run_in_threadpool(guest_mod.public_policy_payload)
+    return JSONResponse(payload)
+
+
+async def api_guest_keys(request: Request) -> Response:
+    body: object = {}
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 - 兼容表单提交
+        try:
+            body = await read_form(request)
+        except Exception:  # noqa: BLE001
+            body = {}
+    status, payload = await run_in_threadpool(
+        guest_mod.handle_guest_create, body if isinstance(body, dict) else {})
+    return JSONResponse(payload, status_code=status)
+
+
+async def api_guest_me(request: Request) -> Response:
+    auth = request.headers.get("authorization", "") or ""
+    parts = auth.split(None, 1)
+    token = parts[1].strip() if len(parts) == 2 and parts[0].lower() == "bearer" else ""
+    status, payload = await run_in_threadpool(guest_mod.handle_guest_me, token)
+    return JSONResponse(payload, status_code=status)
+
+
+# ---------------------------------------------------------------------------
 # 中间件：安全响应头 + POST 来源校验
 # ---------------------------------------------------------------------------
 def _hostname_of(value: str) -> str:
@@ -1653,6 +2141,16 @@ routes = [
     Route("/keys", keys_page, methods=["GET"]),
     Route("/keys/add", keys_add, methods=["POST"]),
     Route("/keys/delete", keys_delete, methods=["POST"]),
+    Route("/keys/guest-policy", keys_guest_policy, methods=["POST"]),
+    Route("/keys/guest/add", keys_guest_add, methods=["POST"]),
+    Route("/keys/guest/revoke", keys_guest_revoke, methods=["POST"]),
+    Route("/keys/guest/delete", keys_guest_delete, methods=["POST"]),
+    Route("/keys/guest/reset", keys_guest_reset, methods=["POST"]),
+    Route("/guest", guest_page, methods=["GET"]),
+    Route("/guest/create", guest_create, methods=["POST"]),
+    Route("/api/guest/policy", api_guest_policy, methods=["GET"]),
+    Route("/api/guest/keys", api_guest_keys, methods=["POST"]),
+    Route("/api/guest/me", api_guest_me, methods=["GET"]),
     Route("/tools", tools_page, methods=["GET"]),
     Route("/tools/save", tools_save, methods=["POST"]),
     Route("/traces", traces_page, methods=["GET"]),

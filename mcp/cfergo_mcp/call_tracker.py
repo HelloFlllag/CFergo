@@ -45,12 +45,17 @@ _http_ctx: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVa
     "cfergo_mcp_http_ctx", default=None)
 
 
-def bind_http_context(session_id: str | None, client: str, user_agent: str):
-    """绑定当前 HTTP 请求的会话信息，返回 contextvar token（供 reset）。"""
+def bind_http_context(session_id: str | None, client: str, user_agent: str,
+                      auth: dict[str, Any] | None = None):
+    """绑定当前 HTTP 请求的会话 / 鉴权信息，返回 contextvar token（供 reset）。"""
+    info = auth if isinstance(auth, dict) else {}
     return _http_ctx.set({
         "session_id": session_id or "",
         "client": client or "",
         "user_agent": user_agent or "",
+        "key_type": str(info.get("type") or ""),
+        "key_id": str(info.get("key_id") or ""),
+        "key_name": str(info.get("name") or ""),
     })
 
 
@@ -102,6 +107,11 @@ def _safe_params(params: Any) -> dict[str, Any]:
 
 
 def _caller_id(caller: dict[str, str]) -> str:
+    key_id = str(caller.get("key_id") or "").strip()
+    if key_id and str(caller.get("key_type") or "") == "guest":
+        return f"key:{key_id}"
+    if key_id and str(caller.get("key_type") or "") == "admin":
+        return "admin"
     session_id = str(caller.get("session_id") or "").strip()
     if session_id:
         return session_id
@@ -172,6 +182,9 @@ def record(*, tool: str, op: str, ok: bool, error_code: str = "",
         "user_agent": str((caller or {}).get("user_agent") or ""),
         "client_name": str((caller or {}).get("client_name") or ""),
         "client_version": str((caller or {}).get("client_version") or ""),
+        "key_type": str((caller or {}).get("key_type") or ""),
+        "key_id": str((caller or {}).get("key_id") or ""),
+        "key_name": str((caller or {}).get("key_name") or ""),
     }
     safe_params = _safe_params(params)
     with _lock:
@@ -210,6 +223,9 @@ def _summarize_callers(traces: list[_Trace]) -> list[dict[str, Any]]:
                 "user_agent": trace.caller.get("user_agent", ""),
                 "client_name": trace.caller.get("client_name", ""),
                 "client_version": trace.caller.get("client_version", ""),
+                "key_type": trace.caller.get("key_type", ""),
+                "key_id": trace.caller.get("key_id", ""),
+                "key_name": trace.caller.get("key_name", ""),
                 "call_count": 0,
                 "ok_count": 0,
                 "error_count": 0,

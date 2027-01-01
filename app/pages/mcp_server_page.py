@@ -15,10 +15,12 @@ stdio 模式由宿主以子进程方式拉起，不在本页管理范围内。
 from __future__ import annotations
 
 import sys
+import time
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -86,12 +88,14 @@ class McpServerPage(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_control_tab(), "服务控制")
         self.tabs.addTab(self._build_tools_tab(), "工具注册")
+        self.tabs.addTab(self._build_guest_tab(), "临时密钥")
         self.tabs.addTab(self._build_config_tab(), "配置文件")
         layout.addWidget(self.tabs, stretch=1)
 
         self._update_endpoint()
         self._refresh_status()
         self._load_config()
+        self._load_guest_policy()
 
     # -- 标签页 1：服务控制 -------------------------------------------------
     def _build_control_tab(self) -> QWidget:
@@ -477,6 +481,7 @@ class McpServerPage(QWidget):
                     for i in range(self.group_list.count())
                     if not self._is_checked_row(i)]
         try:
+            self.store.load()
             msc.save_disabled_groups(self.store, disabled)
         except OSError as exc:
             self.tools_status_label.setText(f"保存失败：{exc}")
@@ -490,6 +495,137 @@ class McpServerPage(QWidget):
             f"{total} 个工具组 / {(self._registry or {}).get('total_ops', 0)} 个 op，"
             f"当前禁用 {len(disabled)} 组。")
         self._apply_config_change("工具注册配置已保存")
+
+    # -- 标签页：游客 / 临时密钥 -------------------------------------------
+    def _build_guest_tab(self) -> QWidget:
+        host = QWidget()
+        layout = QVBoxLayout(host)
+        layout.setContentsMargins(8, 14, 8, 8)
+        layout.setSpacing(10)
+
+        self.guest_summary = QLabel("")
+        self.guest_summary.setObjectName("caption")
+        self.guest_summary.setWordWrap(True)
+        layout.addWidget(self.guest_summary)
+
+        form = QFormLayout()
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(8)
+        self.guest_enabled_check = QCheckBox(
+            "允许游客自助生成密钥（POST /__guest/keys 或 Web 后台 /guest 页面）")
+        form.addRow("游客自助", self.guest_enabled_check)
+        self.guest_allow_all_check = QCheckBox(
+            "允许全部工具（*，一次性放开所有已启用的 MCP 工具）")
+        self.guest_allow_all_check.toggled.connect(
+            lambda checked: self.guest_allowed_edit.setEnabled(not checked))
+        form.addRow("全部工具", self.guest_allow_all_check)
+        self.guest_allowed_edit = QLineEdit()
+        self.guest_allowed_edit.setPlaceholderText(
+            "cn_help, cn_codec/base64_encrypt（逐组或细化到 op，逗号分隔）")
+        form.addRow("允许工具", self.guest_allowed_edit)
+
+        def _spin(lo: int, hi: int, suffix: str = " 秒") -> NoWheelSpinBox:
+            spin = NoWheelSpinBox()
+            spin.setRange(lo, hi)
+            spin.setSuffix(suffix)
+            return spin
+
+        self.guest_min_ttl_spin = _spin(1, 365 * 86400)
+        self.guest_default_ttl_spin = _spin(1, 365 * 86400)
+        self.guest_max_ttl_spin = _spin(1, 365 * 86400)
+        self.guest_default_calls_spin = _spin(1, 1000000, " 次")
+        self.guest_max_calls_spin = _spin(1, 1000000, " 次")
+        self.guest_max_active_spin = _spin(1, 10000, " 把")
+        for label, widget in (
+            ("最短有效期", self.guest_min_ttl_spin),
+            ("默认有效期", self.guest_default_ttl_spin),
+            ("最长有效期", self.guest_max_ttl_spin),
+            ("默认调用次数", self.guest_default_calls_spin),
+            ("最大调用次数", self.guest_max_calls_spin),
+            ("同时有效上限", self.guest_max_active_spin),
+        ):
+            form.addRow(label, widget)
+        layout.addLayout(form)
+
+        policy_row = QHBoxLayout()
+        policy_row.setSpacing(8)
+        save_policy_btn = QPushButton("保存策略（立即生效）")
+        save_policy_btn.setObjectName("ghbtn-primary")
+        save_policy_btn.clicked.connect(self._save_guest_policy)
+        policy_row.addWidget(save_policy_btn)
+        reload_policy_btn = QPushButton("重新读取策略")
+        reload_policy_btn.setObjectName("ghbtn")
+        reload_policy_btn.clicked.connect(self._load_guest_policy)
+        policy_row.addWidget(reload_policy_btn)
+        policy_row.addStretch(1)
+        layout.addLayout(policy_row)
+
+        create_row = QHBoxLayout()
+        create_row.setSpacing(8)
+        self.guest_name_edit = QLineEdit()
+        self.guest_name_edit.setPlaceholderText("名称（可选）")
+        create_row.addWidget(self.guest_name_edit, 1)
+        self.guest_scope_edit = QLineEdit()
+        self.guest_scope_edit.setPlaceholderText("允许工具（留空 = 继承策略；* = 全部）")
+        create_row.addWidget(self.guest_scope_edit, 2)
+        self.guest_ttl_spin = _spin(1, 365 * 86400)
+        create_row.addWidget(self.guest_ttl_spin)
+        self.guest_calls_spin = _spin(1, 1000000, " 次")
+        create_row.addWidget(self.guest_calls_spin)
+        self.guest_delay_spin = _spin(0, 365 * 86400)
+        self.guest_delay_spin.setToolTip("延迟生效秒数（0 = 立即生效）")
+        create_row.addWidget(self.guest_delay_spin)
+        create_btn = QPushButton("签发临时密钥")
+        create_btn.setObjectName("ghbtn-primary")
+        create_btn.clicked.connect(self._create_guest_key)
+        create_row.addWidget(create_btn)
+        layout.addLayout(create_row)
+
+        self.guest_table = QTableWidget(0, 8)
+        self.guest_table.setHorizontalHeaderLabels(
+            ("名称", "ID", "密钥", "允许工具", "生效", "过期", "调用", "状态"))
+        self.guest_table.verticalHeader().setVisible(False)
+        self.guest_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows)
+        self.guest_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers)
+        gheader = self.guest_table.horizontalHeader()
+        gheader.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.guest_table.setColumnWidth(0, 120)
+        self.guest_table.setColumnWidth(1, 110)
+        self.guest_table.setColumnWidth(2, 120)
+        self.guest_table.setColumnWidth(3, 170)
+        self.guest_table.setColumnWidth(4, 130)
+        self.guest_table.setColumnWidth(5, 130)
+        self.guest_table.setColumnWidth(6, 70)
+        self.guest_table.verticalHeader().setDefaultSectionSize(28)
+        layout.addWidget(self.guest_table, 1)
+
+        actions_row = QHBoxLayout()
+        actions_row.setSpacing(8)
+        refresh_btn = QPushButton("刷新列表")
+        refresh_btn.setObjectName("ghbtn")
+        refresh_btn.clicked.connect(self._refresh_guest_keys)
+        actions_row.addWidget(refresh_btn)
+        self.guest_actions_edit = QLineEdit()
+        self.guest_actions_edit.setPlaceholderText(
+            "选中一行后点右侧按钮操作；临时密钥的增删改立即生效（无需重启 MCP）")
+        self.guest_actions_edit.setReadOnly(True)
+        actions_row.addWidget(self.guest_actions_edit, 1)
+        toggle_btn = QPushButton("撤销 / 恢复选中")
+        toggle_btn.setObjectName("ghbtn")
+        toggle_btn.clicked.connect(self._toggle_selected_guest_key)
+        actions_row.addWidget(toggle_btn)
+        reset_btn = QPushButton("重置次数")
+        reset_btn.setObjectName("ghbtn")
+        reset_btn.clicked.connect(self._reset_selected_guest_key)
+        actions_row.addWidget(reset_btn)
+        delete_btn = QPushButton("删除选中")
+        delete_btn.setObjectName("ghbtn")
+        delete_btn.clicked.connect(self._delete_selected_guest_key)
+        actions_row.addWidget(delete_btn)
+        layout.addLayout(actions_row)
+        return host
 
     # -- 标签页 3：配置文件 -------------------------------------------------
     def _build_config_tab(self) -> QWidget:
@@ -575,6 +711,7 @@ class McpServerPage(QWidget):
         self.endpoint_label.setText(f"http://{self._host()}:{self._port()}/mcp")
 
     def _save_config(self) -> None:
+        self.store.load()
         self.store.setv(self._host(), "mcp_server", "host")
         self.store.setv(self._port(), "mcp_server", "port")
         self.store.save()
@@ -755,6 +892,218 @@ class McpServerPage(QWidget):
             self._append_log(f"[warn] 断开失败（连接可能已失效或服务版本不支持）")
         self._refresh_status()
 
+    # --------------------------------------------------------- 游客 / 临时密钥
+    def _guest_module(self):
+        import importlib
+        mcp_dir = msc.project_root() / "mcp"
+        if str(mcp_dir) not in sys.path:
+            sys.path.insert(0, str(mcp_dir))
+        return importlib.import_module("cfergo_mcp.guest")
+
+    def _load_guest_policy(self) -> None:
+        if not hasattr(self, "guest_enabled_check"):
+            return
+        try:
+            guest = self._guest_module()
+            policy = guest.read_policy()
+        except Exception as exc:  # noqa: BLE001
+            self.guest_summary.setText(f"无法读取游客策略：{exc}")
+            return
+        self.guest_enabled_check.setChecked(bool(policy["enabled"]))
+        allow_all = guest.ALL_TOOLS in policy["allowed_tools"]
+        self.guest_allow_all_check.setChecked(allow_all)
+        self.guest_allowed_edit.setText(", ".join(
+            spec for spec in policy["allowed_tools"]
+            if spec != guest.ALL_TOOLS))
+        self.guest_allowed_edit.setEnabled(not allow_all)
+        self.guest_min_ttl_spin.setValue(int(policy["min_ttl_seconds"]))
+        self.guest_default_ttl_spin.setValue(int(policy["default_ttl_seconds"]))
+        self.guest_max_ttl_spin.setValue(int(policy["max_ttl_seconds"]))
+        self.guest_default_calls_spin.setValue(int(policy["default_max_calls"]))
+        self.guest_max_calls_spin.setValue(int(policy["max_calls"]))
+        self.guest_max_active_spin.setValue(int(policy["max_active_keys"]))
+        try:
+            active = guest.active_key_count()
+        except Exception:  # noqa: BLE001
+            active = 0
+        self.guest_summary.setText(
+            f"当前策略：允许范围 {', '.join(policy['allowed_tools'])}；有效期 "
+            f"{policy['min_ttl_seconds']}–{policy['max_ttl_seconds']} 秒"
+            f"（默认 {policy['default_ttl_seconds']} 秒）；调用次数 1–{policy['max_calls']} 次"
+            f"（默认 {policy['default_max_calls']} 次）；同时有效上限 "
+            f"{policy['max_active_keys']} 把（当前有效 {active} 把）。"
+            " 临时密钥只能落在管理员约束范围内，修改策略立即约束已有密钥。")
+        if hasattr(self, "guest_ttl_spin"):
+            self.guest_ttl_spin.setValue(int(policy["default_ttl_seconds"]))
+            self.guest_calls_spin.setValue(int(policy["default_max_calls"]))
+        self._refresh_guest_keys()
+
+    def _save_guest_policy(self) -> None:
+        try:
+            guest = self._guest_module()
+            specs = ([guest.ALL_TOOLS] if self.guest_allow_all_check.isChecked()
+                     else guest.split_items(self.guest_allowed_edit.text()))
+            patch = {
+                "enabled": self.guest_enabled_check.isChecked(),
+                "allowed_tools": specs,
+                "min_ttl_seconds": int(self.guest_min_ttl_spin.value()),
+                "default_ttl_seconds": int(self.guest_default_ttl_spin.value()),
+                "max_ttl_seconds": int(self.guest_max_ttl_spin.value()),
+                "default_max_calls": int(self.guest_default_calls_spin.value()),
+                "max_calls": int(self.guest_max_calls_spin.value()),
+                "max_active_keys": int(self.guest_max_active_spin.value()),
+            }
+            guest.save_policy(patch)
+            self.store.load()
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "保存失败", f"游客策略保存失败：{exc}")
+            return
+        self._load_guest_policy()
+        self._append_log(">>> 游客策略已保存（立即生效，无需重启 MCP）")
+        QMessageBox.information(
+            self, "游客策略",
+            "策略已保存并立即生效（无需重启 MCP 服务）。")
+
+    def _refresh_guest_keys(self) -> None:
+        if not hasattr(self, "guest_table"):
+            return
+        try:
+            guest = self._guest_module()
+            keys = guest.list_guest_keys(include_tokens=True)
+        except Exception as exc:  # noqa: BLE001
+            self.guest_actions_edit.setText(f"无法读取临时密钥：{exc}")
+            return
+        labels = {
+            "active": "有效", "key_revoked": "已撤销",
+            "key_not_yet_valid": "未生效", "key_expired": "已过期",
+            "quota_exceeded": "次数耗尽",
+        }
+
+        def _fmt(ts) -> str:
+            try:
+                return time.strftime("%m-%d %H:%M:%S", time.localtime(float(ts)))
+            except (TypeError, ValueError, OSError):
+                return "—"
+
+        self.guest_table.setRowCount(len(keys))
+        for row, item in enumerate(keys):
+            token = str(item.get("token") or "")
+            masked = (token[:6] + "…" + token[-4:]) if len(token) > 12 else "…"
+            values = (
+                str(item.get("name") or ""),
+                str(item.get("id") or ""),
+                masked,
+                ", ".join(item.get("allowed_tools") or []),
+                _fmt(item.get("not_before")),
+                _fmt(item.get("expires_at")),
+                f"{int(item.get('used_calls') or 0)} / {int(item.get('max_calls') or 0)}",
+                labels.get(str(item.get("status") or ""), str(item.get("status") or "")),
+            )
+            for col, val in enumerate(values):
+                cell = QTableWidgetItem(val)
+                cell.setToolTip(val)
+                if col == 1:
+                    cell.setData(Qt.ItemDataRole.UserRole, item.get("id"))
+                if col == 1:
+                    cell.setData(Qt.ItemDataRole.UserRole + 1, bool(item.get("revoked")))
+                self.guest_table.setItem(row, col, cell)
+        self.guest_actions_edit.setText(f"共 {len(keys)} 把临时密钥。")
+
+    def _selected_guest_row(self) -> dict | None:
+        rows = self.guest_table.selectionModel().selectedRows()
+        if not rows:
+            return None
+        row = rows[0].row()
+        id_item = self.guest_table.item(row, 1)
+        name_item = self.guest_table.item(row, 0)
+        if id_item is None:
+            return None
+        return {
+            "id": str(id_item.data(Qt.ItemDataRole.UserRole) or id_item.text()),
+            "name": name_item.text() if name_item is not None else "",
+            "revoked": bool(id_item.data(Qt.ItemDataRole.UserRole + 1)),
+        }
+
+    def _create_guest_key(self) -> None:
+        try:
+            guest = self._guest_module()
+            body = {
+                "name": self.guest_name_edit.text().strip(),
+                "allowed_tools": self.guest_scope_edit.text().strip() or None,
+                "ttl_seconds": int(self.guest_ttl_spin.value()),
+                "max_calls": int(self.guest_calls_spin.value()),
+                "starts_in_seconds": int(self.guest_delay_spin.value()),
+            }
+            result = guest.create_guest_key_request(body, created_via="admin")
+            self.store.load()
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "签发失败", str(exc))
+            return
+        self._refresh_guest_keys()
+        key = result["key"]
+        QMessageBox.information(
+            self, "已签发临时密钥",
+            f"临时密钥（仅显示这一次，请妥善保存）：\n\n{result['token']}\n\n"
+            f"ID：{key.get('id')}\n允许工具：{', '.join(key.get('allowed_tools') or [])}\n"
+            f"最大调用次数：{key.get('max_calls')}\n"
+            f"过期时间：{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(key.get('expires_at') or 0))}\n\n"
+            "密钥的增删改立即生效（无需重启 MCP）。")
+        self._append_log(
+            f">>> 已签发临时密钥 {key.get('id')}（范围：{', '.join(key.get('allowed_tools') or [])}）")
+
+    def _toggle_selected_guest_key(self) -> None:
+        selected = self._selected_guest_row()
+        if not selected:
+            QMessageBox.information(self, "临时密钥", "请先在列表中选中一行。")
+            return
+        try:
+            guest = self._guest_module()
+            guest.set_guest_key_revoked(selected["id"], not selected["revoked"])
+            self.store.load()
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "操作失败", str(exc))
+            return
+        self._refresh_guest_keys()
+        self._append_log(
+            f">>> 已{'恢复' if selected['revoked'] else '撤销'}临时密钥 {selected['id']}")
+
+    def _reset_selected_guest_key(self) -> None:
+        selected = self._selected_guest_row()
+        if not selected:
+            QMessageBox.information(self, "临时密钥", "请先在列表中选中一行。")
+            return
+        try:
+            guest = self._guest_module()
+            guest.reset_guest_key_usage(selected["id"])
+            self.store.load()
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "操作失败", str(exc))
+            return
+        self._refresh_guest_keys()
+        self._append_log(f">>> 已重置临时密钥 {selected['id']} 的调用次数")
+
+    def _delete_selected_guest_key(self) -> None:
+        selected = self._selected_guest_row()
+        if not selected:
+            QMessageBox.information(self, "临时密钥", "请先在列表中选中一行。")
+            return
+        reply = QMessageBox.question(
+            self, "删除临时密钥",
+            f"确定删除临时密钥 {selected['id']}（{selected['name']}）？\n"
+            "使用它的客户端将立即无法访问 MCP。",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            guest = self._guest_module()
+            guest.delete_guest_key(selected["id"])
+            self.store.load()
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "删除失败", str(exc))
+            return
+        self._refresh_guest_keys()
+        self._append_log(f">>> 已删除临时密钥 {selected['id']}")
+
     # ------------------------------------------------------------- 鉴权密钥池
     def _auth_module(self):
         import importlib
@@ -776,6 +1125,7 @@ class McpServerPage(QWidget):
     def _save_tokens(self, tokens: list[str]) -> None:
         auth = self._auth_module()
         clean = auth.normalize_pool(tokens)
+        self.store.load()
         self.store.setv(clean, "mcp_server", "auth_tokens")
         # 清掉旧字段，避免与新池语义冲突（新池优先，旧值不再生效）
         self.store.setv("", "mcp_server", "auth_token")

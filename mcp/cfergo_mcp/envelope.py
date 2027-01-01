@@ -57,6 +57,9 @@ from typing import Any
 CODES = {
     "invalid_op", "invalid_param", "missing_param", "type_error", "range_error",
     "lib_error", "timeout", "network", "io", "unsupported", "internal",
+    # 鉴权 / 配额类（HTTP 层与工具分发层使用）
+    "unauthorized", "forbidden", "invalid_key", "key_expired",
+    "key_not_yet_valid", "key_revoked", "quota_exceeded", "guest_disabled",
 }
 
 #: 序列化结果的安全上限：超过后只回传摘要，避免撑爆宿主上下文。

@@ -144,6 +144,29 @@ python mcp/server.py --export        # 重新生成 docs/ops.json
    请先在 GUI「MCP 服务 → 鉴权密钥池」生成 Token，或在 `config.json` 的
    `mcp_server.auth_tokens` 中配置。
 
+   **游客 / 临时密钥**：管理员可在 `mcp_server.guest_policy`（或 GUI「MCP 服务 →
+   临时密钥」页、Web 后台「API 密钥」页）约束允许范围，游客再自助申请受约束的
+   临时密钥。临时密钥保存在 `mcp_server.guest_keys`，支持：
+
+   - **工具范围**：细化到工具组（`cn_codec`）或 op（`cn_codec/base64_encrypt`），
+     `*` 表示管理员策略允许的全部工具；实际权限始终是「密钥范围 ∩ 管理员策略范围」；
+   - **生效时间 / 过期时间**：`not_before` / `expires_at`（Unix 秒），可延迟生效，
+     有效期被裁剪到管理员策略的 `[min_ttl_seconds, max_ttl_seconds]`；
+   - **调用次数**：`max_calls` / `used_calls`，每次工具调用在分发层原子扣减，
+     被拒绝的越权调用不扣次数；耗尽后返回 `quota_exceeded`。
+
+   公开端点（无需预置 Bearer）：
+
+   - `GET /__guest/policy`：管理员约束范围摘要（允许工具、TTL 区间、次数上限等）；
+   - `POST /__guest/keys`：申请临时密钥，JSON 字段 `name` / `allowed_tools` /
+     `ttl_seconds` / `starts_in_seconds` / `max_calls`；返回一次性的明文 `token`；
+   - `GET /__guest/me`：携带临时密钥的 Bearer 查询自己的范围、剩余次数与过期时间。
+
+   管理员端点（仅管理员 Bearer 可访问；临时密钥访问返回 403）：
+   `GET/POST /__admin/guest/keys`、`POST /__admin/guest/keys/{id}/revoke|reset|delete`、
+   `GET/PUT /__admin/guest/policy`。临时密钥的增删改与策略修改立即生效（无需重启 MCP）。
+   调用者可用 `cn_help(op="whoami")` 查看当前身份与配额。
+
 3. 停止服务：在那个终端按 `Ctrl+C`。
 
 > 常见坑：只运行了 `python .\server.py`（stdio 模式）就去连 HTTP URL，

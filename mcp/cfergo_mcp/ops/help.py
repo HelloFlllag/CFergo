@@ -221,6 +221,15 @@ def _traces(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
     )
 
 
+def _whoami(a: dict[str, Any], ctx: Ctx) -> dict[str, Any]:
+    """返回当前调用者身份与配额（管理员 / 游客临时密钥 / 本地）。"""
+    try:
+        from ..guest import describe_identity
+        return describe_identity(ctx.identity)
+    except Exception as exc:  # pragma: no cover
+        return {"type": "unknown", "error": f"whoami 不可用：{exc}"}
+
+
 OPS = [
     custom_op("list", _list, "列出全部工具与 op 名称（工具发现入口）。",
               [flag("with_params", default=False,
@@ -268,6 +277,12 @@ OPS = [
               returns="dict：{transport, total, returned, offset, limit, latest_seq, "
                       "next_offset, traces: [...], callers: [...]}",
               risk="safe", module=_TOOL),
+    custom_op("whoami", _whoami,
+              "查看当前调用者身份：管理员密钥 / 游客临时密钥 / 本地模式，"
+              "以及允许的工具范围、调用次数与过期时间（游客密钥适用）。",
+              [], returns="dict：{type, key_id, name, allowed_tools, "
+                            "max_calls, used_calls, remaining_calls, expires_at}",
+              risk="safe", module=_TOOL),
 ]
 
 
@@ -277,7 +292,7 @@ GROUP = Group(
     summary=("工具发现与契约查询：list（全部工具与 op）、help（单个 op 的参数表）、"
              "audit（契约与 lib 签名一致性自检）、version、export（全量契约 JSON）、"
              "sessions（活跃连接查询）、health（服务健康状态）、"
-             "traces（调用者调用轨迹查询）。"),
+             "traces（调用者调用轨迹查询）、whoami（当前密钥身份与配额）。"),
     ops=OPS,
     guide="任何不确定 op 名或参数时，先调 cn_help(op=\"list\")，再 cn_help(op=\"help\")。",
 )

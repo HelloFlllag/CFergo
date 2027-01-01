@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""HTTP 模式下的 Bearer Token 鉴权（密钥池）。
+"""HTTP 模式下的 Bearer Token 鉴权（管理员密钥池 + 游客临时密钥）。
 
 背景
 ----
@@ -7,9 +7,16 @@ HTTP（streamable-http）模式一旦把 ``--host`` 设为非回环地址，任�
 调用全部 292 个 op（含 intrusive / write 类）。本模块提供一个**轻量 ASGI
 中间件**，对每个 HTTP 请求校验 ``Authorization: Bearer <token>``：
 
-- 密钥池为空（默认）：放行，行为与旧版一致，避免破坏现有本地回环用法；
-- 密钥池非空：请求携带的 token 必须**命中池中任意一个**才放行，否则 401；
-  ``/__sessions`` 等管理路由同样受保护；
+- 管理员密钥池为空：放行，行为与旧版一致，避免破坏现有本地回环用法；
+- 管理员密钥池非空：请求携带的 token 必须**命中管理员密钥池**或命中
+  未撤销 / 未过期 / 未用完次数的**游客临时密钥**才放行，否则 401；
+- 游客临时密钥只能访问 MCP 工具端点（``/mcp``）与游客自助端点
+  （``/__guest/*``），访问 ``/__health`` / ``/__traces`` / ``/__sessions`` /
+  ``/__admin/*`` 等管理路由返回 403；
+- 游客自助路由 ``/__guest/policy``、``/__guest/keys``、``/__guest/me`` 无需
+  预置 Bearer 即可到达（具体操作在路由内按管理员策略校验）；
+- 管理员密钥池为空时保持旧行为（不鉴权），``/__sessions`` 等管理路由同样受保护
+  （管理员密钥或游客密钥通过校验后进入下一步，管理路由仅管理员可访问）；
 - stdio 模式不会挂载本中间件，零影响。
 
 密钥池与 GUI / CLI 共享配置：读取 ``%APPDATA%/CFergo/config.json`` 的
@@ -91,6 +98,35 @@ def _read_token() -> str:
     return pool[0] if pool else ""
 
 
+def bearer_from_headers(headers: Any) -> str | None:
+    """从 Starlette Headers / ASGI headers / 普通 dict 中提取 Bearer token。"""
+    if headers is None:
+        return None
+    try:
+        items = headers.items()  # Starlette / dict
+    except AttributeError:
+        items = []
+        for name, value in headers:
+            try:
+                items.append((name.decode("latin-1") if isinstance(name, bytes) else name,
+                              value.decode("latin-1") if isinstance(value, bytes) else value))
+            except Exception:  # pragma: no cover
+                continue
+    for name, value in items:
+        try:
+            key = str(name).lower()
+        except Exception:  # pragma: no cover
+            continue
+        if key != "authorization":
+            continue
+        text = str(value).strip()
+        parts = text.split(None, 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            return parts[1].strip()
+        return None
+    return None
+
+
 def _bearer_from_scope(scope: dict) -> str | None:
     """从 ASGI scope 的 Authorization 头提取 Bearer token。"""
     headers = scope.get("headers") or []
@@ -107,8 +143,15 @@ def _bearer_from_scope(scope: dict) -> str | None:
     return None
 
 
+#: 游客自助路由：不要求预置 Bearer 即可进入路由，由路由自身按策略 / 密钥校验。
+_PUBLIC_GUEST_PREFIX = "/__guest"
+
+#: 游客密钥（带 Bearer 或未带）可访问的路径：MCP 端点（streamable-http）与游客路由。
+_GUEST_ALLOWED_PREFIXES = ("/mcp", "/__guest")
+
+
 class BearerAuthMiddleware:
-    """ASGI 中间件：密钥池非空时强制校验 Bearer，空池则放行。"""
+    """ASGI 中间件：管理员密钥池非空时强制校验管理员 / 游客密钥，空池则放行。"""
 
     def __init__(self, app, tokens: list[str] | None = None) -> None:
         self.app = app
@@ -134,21 +177,67 @@ class BearerAuthMiddleware:
             result |= hmac.compare_digest(supplied, token)
         return result
 
+    @staticmethod
+    def _is_public_guest_path(path: str) -> bool:
+        return path == _PUBLIC_GUEST_PREFIX or path.startswith(_PUBLIC_GUEST_PREFIX + "/")
+
+    @staticmethod
+    def _guest_path_allowed(path: str) -> bool:
+        for prefix in _GUEST_ALLOWED_PREFIXES:
+            if path == prefix or path.startswith(prefix + "/"):
+                return True
+        return False
+
     async def __call__(self, scope, receive, send) -> None:
         # 只保护 http 请求；lifespan / websocket 等原样透传
         if scope.get("type") != "http" or not self._tokens:
             await self.app(scope, receive, send)
             return
-        supplied = _bearer_from_scope(scope) or ""
-        if self._matches(supplied):
+        path = str(scope.get("path") or "")
+        # 游客自助路由（策略查询 / 申请密钥 / 查询自己的密钥）：由路由内校验
+        if self._is_public_guest_path(path):
             await self.app(scope, receive, send)
             return
-        # 401 + WWW-Authenticate，符合 HTTP Bearer 规范
-        from starlette.responses import JSONResponse
-        response = JSONResponse(
-            {"error": "unauthorized",
-             "message": "需要 Authorization: Bearer <密钥>（命中密钥池中任意一个）"},
-            status_code=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-        await response(scope, receive, send)
+        supplied = _bearer_from_scope(scope) or ""
+        identity: dict[str, Any] | None = None
+        if self._matches(supplied):
+            identity = {"type": "admin", "key_id": "admin", "name": "admin"}
+        elif supplied:
+            from . import guest
+            result = guest.resolve_request(supplied)
+            if result.get("ok"):
+                identity = dict(result.get("identity") or {})
+            else:
+                status = int(result.get("http_status") or 401)
+                await _json_error(scope, receive, send, status,
+                                  str(result.get("code") or "unauthorized"),
+                                  str(result.get("message") or "密钥无效"),
+                                  www_authenticate=True)
+                return
+        if identity is None:
+            await _json_error(
+                scope, receive, send, 401, "unauthorized",
+                "需要 Authorization: Bearer <密钥>（管理员密钥或有效的临时密钥）",
+                www_authenticate=True)
+            return
+        if identity.get("type") == "guest" and not self._guest_path_allowed(path):
+            await _json_error(
+                scope, receive, send, 403, "forbidden",
+                "临时密钥只能访问 MCP 工具端点 /mcp 与游客端点 /__guest/*")
+            return
+        # 把身份写入 ASGI state，供内层 SessionTrackingMiddleware / 路由读取
+        state = scope.get("state")
+        if not isinstance(state, dict):
+            state = {}
+            scope["state"] = state
+        state["cfergo_auth"] = identity
+        await self.app(scope, receive, send)
+
+
+async def _json_error(scope, receive, send, status: int, code: str,
+                      message: str, *, www_authenticate: bool = False) -> None:
+    from starlette.responses import JSONResponse
+    headers = {"WWW-Authenticate": "Bearer"} if www_authenticate else None
+    response = JSONResponse(
+        {"error": code, "message": message}, status_code=status, headers=headers)
+    await response(scope, receive, send)

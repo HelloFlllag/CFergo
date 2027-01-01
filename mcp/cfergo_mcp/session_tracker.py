@@ -227,8 +227,11 @@ class SessionTrackingMiddleware:
             return
         record(sid, client, user_agent)
         # 把当前请求的会话信息绑定到 contextvar，供工具执行时写入调用轨迹。
+        state = scope.get("state")
+        auth_info = state.get("cfergo_auth") if isinstance(state, dict) else None
         from . import call_tracker
-        ctx_token = call_tracker.bind_http_context(sid, client, user_agent)
+        ctx_token = call_tracker.bind_http_context(
+            sid, client, user_agent, auth=auth_info if isinstance(auth_info, dict) else None)
         # 响应里也可能带 mcp-session-id（首次 initialize 时分配），包一层 send 捕获。
         async def _send(message) -> None:
             if message.get("type") == "http.response.start":

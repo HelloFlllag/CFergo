@@ -6,6 +6,20 @@
 
 ### 新增
 
+- MCP 游客 / 临时密钥：新增 `mcp/cfergo_mcp/guest.py` 与
+  `mcp_server.guest_policy` / `mcp_server.guest_keys` 配置。管理员可约束
+  允许的工具组 / op（或 `*` 全部）、TTL 区间与调用次数上限；游客可通过
+  `POST /__guest/keys`、`GET /__guest/policy`、`GET /__guest/me` 或 Web 后台
+  `/guest` 页面自助申请临时密钥，支持生效时间 / 过期时间、工具范围细化与
+  调用次数配额（分发层跨进程加锁原子扣减，越权调用不扣次数）；新增管理员
+  Bearer 接口 `/__admin/guest/keys` 与 `/__admin/guest/policy`，以及
+  `cn_help(op="whoami")` 查询当前身份与配额。
+- Web 管理后台「API 密钥」页新增游客策略表单与临时密钥管理（签发 / 撤销 /
+  恢复 / 重置次数 / 删除），并新增公开的游客自助申请页 `/guest` 与
+  `/api/guest/*` JSON 接口；桌面端 MCP 服务页新增「临时密钥」标签页。
+- `app/store.py` 新增跨进程配置文件锁 `config_lock` 与原子只读-改-写
+  `update_config`，避免 MCP 服务进程与 Web 后台 / 桌面端并发写 config.json
+  时互相覆盖（如调用次数写回与管理员增删密钥并发）。
 - MCP 调用轨迹：新增进程内 `call_tracker`（最近 2000 条，参数脱敏并裁剪），
   记录每次工具调用的调用者（session / 客户端 / UA）、工具、op、参数摘要、
   成败与耗时；新增只读端点 `GET /__traces`（受 Bearer 鉴权保护）与
