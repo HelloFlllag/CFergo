@@ -36,4 +36,38 @@
       window.setTimeout(function () { button.textContent = old; }, 1400);
     });
   });
+
+  // 主题切换：跟随系统 -> 浅色 -> 深色 -> 跟随系统
+  var themeBtn = document.getElementById("theme-toggle");
+  var themeRoot = document.documentElement;
+  var THEME_KEY = "cfergo-theme";
+  var themeMode = "auto";
+  try {
+    var savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") themeMode = savedTheme;
+  } catch (e) { /* ignore */ }
+
+  function applyTheme(mode) {
+    if (mode === "light" || mode === "dark") {
+      themeRoot.setAttribute("data-theme", mode);
+    } else {
+      themeRoot.removeAttribute("data-theme");
+    }
+    try { localStorage.setItem(THEME_KEY, mode); } catch (e) { /* ignore */ }
+    if (themeBtn) {
+      var label = mode === "light" ? "浅色" : (mode === "dark" ? "深色" : "跟随系统");
+      themeBtn.setAttribute("data-theme-mode", mode);
+      themeBtn.setAttribute("aria-label", "切换主题（当前：" + label + "）");
+      themeBtn.setAttribute("title", "主题：" + label + "（点击切换）");
+    }
+  }
+
+  applyTheme(themeMode);
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function () {
+      var order = ["auto", "light", "dark"];
+      themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
+      applyTheme(themeMode);
+    });
+  }
 })();
